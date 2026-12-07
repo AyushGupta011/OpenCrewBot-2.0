@@ -1,0 +1,29 @@
+Phase 1 verification evidence
+Date: 2026-12-08 (Asia/Calcutta)
+
+Commands run:
+- pnpm.cmd exec tsc --noEmit — exit 0
+- pnpm.cmd lint — exit 0
+- pnpm.cmd test — exit 0; 7 tests passed, 0 failed
+- pnpm.cmd dev --port 3001 --hostname 127.0.0.1 — isolated verification server started after retrying the Next.js security advisory interstitial
+
+Test output summary from `node --experimental-strip-types --test tests/task-engine.test.mjs`:
+- runs a dependency only after its prerequisite succeeds and passes output downstream — ok
+- runs ready tasks in parallel up to the configured cap — ok
+- retries failures with backoff and records attempts — ok
+- times out an execution and marks the final status timed_out — ok
+- cancels an active task without allowing a late completion to overwrite it — ok
+- recovery fails running tasks without replaying their executor — ok
+- cancels a whole plan and all tasks that have not finished — ok
+- tests 7; pass 7; fail 0; duration 701.6082 ms
+
+API smoke check:
+- GET /api/bootstrap returned HTTP 200, reported mock mode, three seeded bots, and all five optional integration keys absent.
+- POST /api/plans returned HTTP 200 and created a task against the seeded Scout agent.
+- GET /api/plans/{id} returned HTTP 200; the task and plan reached succeeded and the event history recorded dependencies_satisfied, task_started, and task_succeeded.
+- The task output identified the scripted mock model. No live model or external integration was used.
+- The isolated test data directory and Next build output were removed after the check. Port 3000 was not stopped or modified.
+
+Runtime warnings:
+- Node 22.14.0 prints an ExperimentalWarning for TypeScript type stripping and a MODULE_TYPELESS_PACKAGE_JSON warning while loading the scheduler module in the built-in test runner.
+- Next.js 16.4.0 displayed a security upgrade advisory when starting the dev server. The app required retrying the dev command to continue. No upgrade was run as part of Phase 1.

@@ -12,6 +12,7 @@ import { deleteWorkspace, writeMemory } from "./memory-files";
 import { forgetConversation, resetBot, runTurn, runningBots, stopConversation } from "./runtime";
 import { messagePreview } from "@/lib/shared/preview";
 import { roomConversationId, runRoom } from "./rooms";
+import { startTaskScheduler } from "./task-engine";
 
 export { InputError };
 
@@ -24,7 +25,7 @@ export function boot(): Promise<void> {
     await sweepInterrupted();
     await seed();
   })();
-  return g.__opencrewbotBoot;
+  return g.__opencrewbotBoot.then(() => startTaskScheduler());
 }
 
 /** A turn that was streaming when the server stopped can't resume. Say so. */

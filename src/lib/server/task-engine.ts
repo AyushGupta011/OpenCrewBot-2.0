@@ -1,0 +1,209 @@
+import { randomUUID } from "node:crypto";
+import type { Bot, ChatMessage } from "@/lib/shared/types";
+import { getBot } from "./db";
+import * as db from "./db";
+import { publish } from "./bus";
+import { runTurn, stopConversation } from "./runtime";
+import { InputError } from "./errors";
+import { TaskScheduler, type PlanRecord, type TaskExecutor, type TaskRecord, type TaskStore } from "./task-engine-core";
+
+export interface TaskDraft {
+  key: string;
+  assignedAgent: string;
+  description: string;
+  dependencies?: string[];
+  approvalRequired?: boolean;
+  timeoutMs?: number;
+}
+
+export interface CreatePlanInput {
+  instruction: string;
+  tasks: TaskDraft[];
+}
+
+interface SchedulerSingleton {
+  scheduler: TaskScheduler;
+  initialization?: Promise<void>;
+}
+
+const globalState = globalThis as unknown as { __opencrewbotTaskScheduler?: SchedulerSingleton };
+
+function broadcast(planId: string): void {
+  publish({ type: "tasks-changed", planId });
+}
+
+const store: TaskStore = {
+  listRunningPlans: db.listRunningPlans,
+  listTasks: db.listTasks,
+  listTasksByStatus: db.listTasksByStatus,
+  getTask: db.getTask,
+  getPlan: db.getPlan,
+  async changeTask(...args) {
+    const changed = await db.changeTask(...args);
+    if (changed) broadcast(changed.planId);
+    return changed;
+  },
+  async changePlan(...args) {
+    const changed = await db.changePlan(...args);
+    if (changed) broadcast(changed.id);
+    return changed;
+  },
+};
+
+function taskConversationId(taskId: string): string {
+  return "task:" + taskId;
+}
+
+async function executeAgentTask(task: TaskRecord, upstream: Record<string, string>, signal: AbortSignal): Promise<string> {
+  const bot: Bot | null = await getBot(task.assignedAgent);
+  if (!bot) throw new InputError("Assigned agent no longer exists: " + task.assignedAgent);
+  const plan = await db.getPlan(task.planId);
+  const dependencies = Object.entries(upstream)
+    .map(([id, output]) => "Dependency " + id + " output:\n" + output)
+    .join("\n\n");
+  const prompt = [
+    "Complete this assigned task for a larger plan.",
+    plan ? "Plan instruction: " + plan.instruction : "",
+    "Task: " + task.description,
+    dependencies ? "Completed dependency outputs:\n" + dependencies : "",
+    "Return the task result clearly. Do not claim tools or research ran unless they did.",
+  ].filter(Boolean).join("\n\n");
+  const conversationId = taskConversationId(task.id);
+  const stop = () => void stopConversation(conversationId);
+  signal.addEventListener("abort", stop, { once: true });
+  try {
+    if (signal.aborted) throw new InputError("Task was cancelled before the agent started.");
+    const message: ChatMessage | null = await runTurn({ bot, conversationId, content: prompt });
+    if (!message) throw new InputError("Task was cancelled before its agent turn started.");
+    if (message.status !== "done") throw new InputError(message.error || "Agent turn ended with status " + message.status + ".");
+    return message.parts.filter((part) => part.kind === "text").map((part) => part.kind === "text" ? part.text : "").join("\n").trim();
+  } finally {
+    signal.removeEventListener("abort", stop);
+  }
+}
+
+function createScheduler(): TaskScheduler {
+  const concurrency = Number(process.env.OPENCREWBOT_TASK_CONCURRENCY || 3);
+  const maxRetries = Number(process.env.OPENCREWBOT_TASK_MAX_RETRIES || 2);
+  return new TaskScheduler(
+    store,
+    executeAgentTask as TaskExecutor,
+    async (taskId) => stopConversation(taskConversationId(taskId)),
+    { concurrency, maxRetries, retryBackoffMs: 750, pollIntervalMs: 250, defaultTimeoutMs: 300_000 },
+  );
+}
+
+function singleton(): SchedulerSingleton {
+  globalState.__opencrewbotTaskScheduler ??= { scheduler: createScheduler() };
+  return globalState.__opencrewbotTaskScheduler;
+}
+
+export async function startTaskScheduler(): Promise<void> {
+  const state = singleton();
+  state.initialization ??= (async () => {
+    await state.scheduler.recover();
+    state.scheduler.start();
+  })();
+  await state.initialization;
+}
+
+export function wakeTaskScheduler(): void {
+  void singleton().scheduler.tick();
+}
+
+function validatePlan(input: CreatePlanInput, bots: Bot[]): void {
+  if (!input.instruction?.trim()) throw new InputError("A plan needs an instruction.");
+  if (input.instruction.length > 20_000) throw new InputError("Plan instructions are limited to 20,000 characters.");
+  if (!Array.isArray(input.tasks) || input.tasks.length === 0 || input.tasks.length > 50) throw new InputError("A plan needs between 1 and 50 tasks.");
+  const knownBots = new Set(bots.map((bot) => bot.id));
+  const keys = new Set<string>();
+  for (const [index, task] of input.tasks.entries()) {
+    if (!task.key || !/^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(task.key)) throw new InputError("Task " + (index + 1) + " needs a key using letters, numbers, '_' or '-'.");
+    if (keys.has(task.key)) throw new InputError("Task keys must be unique: " + task.key);
+    keys.add(task.key);
+    if (!knownBots.has(task.assignedAgent)) throw new InputError("Unknown agent for task " + task.key + ".");
+    if (!task.description?.trim() || task.description.length > 10_000) throw new InputError("Task " + task.key + " needs a description under 10,000 characters.");
+    if (task.timeoutMs !== undefined && (!Number.isInteger(task.timeoutMs) || task.timeoutMs < 1_000 || task.timeoutMs > 86_400_000)) {
+      throw new InputError("Task timeout must be between 1 second and 24 hours.");
+    }
+  }
+  for (const task of input.tasks) {
+    const dependencies = task.dependencies ?? [];
+    if (new Set(dependencies).size !== dependencies.length) throw new InputError("Task " + task.key + " has duplicate dependencies.");
+    for (const dependency of dependencies) {
+      if (!keys.has(dependency)) throw new InputError("Task " + task.key + " references an unknown dependency: " + dependency);
+      if (dependency === task.key) throw new InputError("Task " + task.key + " cannot depend on itself.");
+    }
+  }
+  const byKey = new Map(input.tasks.map((task) => [task.key, task]));
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const visit = (key: string) => {
+    if (visiting.has(key)) throw new InputError("Task dependencies contain a cycle.");
+    if (visited.has(key)) return;
+    visiting.add(key);
+    for (const dependency of byKey.get(key)?.dependencies ?? []) visit(dependency);
+    visiting.delete(key);
+    visited.add(key);
+  };
+  for (const key of byKey.keys()) visit(key);
+}
+
+export async function createPlan(input: CreatePlanInput): Promise<{ plan: PlanRecord; tasks: TaskRecord[] }> {
+  const bots = await db.listBots();
+  validatePlan(input, bots);
+  const now = new Date().toISOString();
+  const plan: PlanRecord = { id: randomUUID(), instruction: input.instruction.trim(), status: "running", output: null, error: null, createdAt: now, updatedAt: now };
+  const ids = new Map(input.tasks.map((task) => [task.key, randomUUID()]));
+  const tasks: TaskRecord[] = input.tasks.map((draft, index) => ({
+    id: ids.get(draft.key)!,
+    planId: plan.id,
+    assignedAgent: draft.assignedAgent,
+    description: draft.description.trim(),
+    dependencies: (draft.dependencies ?? []).map((key) => ids.get(key)!),
+    status: "pending",
+    approvalRequired: Boolean(draft.approvalRequired),
+    startedAt: null,
+    completedAt: null,
+    output: null,
+    error: null,
+    retryCount: 0,
+    timeoutMs: draft.timeoutMs ?? 300_000,
+    retryAfter: null,
+    createdAt: new Date(Date.parse(now) + index).toISOString(),
+    updatedAt: new Date(Date.parse(now) + index).toISOString(),
+  }));
+  await db.createPlanWithTasks(plan, tasks);
+  broadcast(plan.id);
+  wakeTaskScheduler();
+  return { plan, tasks };
+}
+
+export async function getPlanDetails(id: string) {
+  return db.getPlanDetails(id);
+}
+
+export async function getPlanList() {
+  const plans = await db.listPlans();
+  return Promise.all(plans.map(async (plan) => ({ ...plan, tasks: await db.listTasks(plan.id) })));
+}
+
+export async function cancelPlan(planId: string) {
+  return singleton().scheduler.cancelPlan(planId);
+}
+
+export async function cancelTask(taskId: string) {
+  return singleton().scheduler.cancelTask(taskId);
+}
+
+export async function retryTask(taskId: string) {
+  return singleton().scheduler.retryTask(taskId);
+}
+
+export async function approveTask(taskId: string, approve: boolean) {
+  return singleton().scheduler.approveTask(taskId, approve);
+}
+
+
+
+

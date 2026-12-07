@@ -11,6 +11,10 @@ import type {
   ModelOption,
   Room,
   RoomInput,
+  ExecutionPlan,
+  ExecutionPlanWithTasks,
+  ExecutionTask,
+  TaskEvent,
 } from "@/lib/shared/types";
 
 async function call<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
@@ -65,4 +69,11 @@ export const api = {
     call<{ server: McpServer }>("/api/connections/mcp", { method: "POST", json: input }),
   removeMcpServer: (id: string) => call(`/api/connections/mcp/${id}`, { method: "DELETE" }),
   testMcpServer: (id: string) => call<{ tools: number }>(`/api/connections/mcp/${id}/test`, { method: "POST" }),
+  plans: () => call<{ plans: ExecutionPlanWithTasks[] }>("/api/plans"),
+  plan: (id: string) => call<{ plan: ExecutionPlan; tasks: ExecutionTask[]; events: TaskEvent[] }>(`/api/plans/${id}`),
+  createPlan: (input: { instruction: string; tasks: { key: string; assignedAgent: string; description: string; dependencies?: string[]; approvalRequired?: boolean; timeoutMs?: number }[] }) => call<{ plan: ExecutionPlan; tasks: ExecutionTask[] }>("/api/plans", { method: "POST", json: input }),
+  cancelPlan: (id: string) => call(`/api/plans/${id}/cancel`, { method: "POST" }),
+  cancelTask: (planId: string, taskId: string) => call(`/api/plans/${planId}/tasks/${taskId}/cancel`, { method: "POST" }),
+  retryTask: (planId: string, taskId: string) => call(`/api/plans/${planId}/tasks/${taskId}/retry`, { method: "POST" }),
+  approveTask: (planId: string, taskId: string, approve: boolean) => call(`/api/plans/${planId}/tasks/${taskId}/approval`, { method: "POST", json: { approve } }),
 };

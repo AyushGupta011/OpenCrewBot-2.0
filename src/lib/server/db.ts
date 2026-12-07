@@ -1,20 +1,19 @@
 // App storage: bots, rooms, and the chat transcript the UI shows. Mastra keeps
 // its own store (mastra.db) for each bot's model-facing thread history.
-import { createClient, type Client } from "@libsql/client";
+import { createClient, type Client, type Row } from "@libsql/client";
+import { randomUUID } from "node:crypto";
 import { APP_DB_URL } from "./config";
 import type { Bot, ChatMessage, ConversationId, Room } from "@/lib/shared/types";
+import type { PlanRecord, TaskRecord } from "./task-engine-core";
+import type { PlanStatus, TaskStatus } from "@/lib/shared/types";
 
-// Cached across hot reloads, together with the file it points at, so a
-// changed database path opens a fresh connection instead of reusing one
-// bound to a file that has moved.
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
-
-/** Bump when a table is added, so a hot-reloaded server re-runs the CREATE statements. */
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
+const LEGACY_SCHEMA_VERSION = 2;
 
 async function open(): Promise<Client> {
-  const db = createClient({ url: APP_DB_URL });
-  await db.batch(
+  const client = createClient({ url: APP_DB_URL });
+  await client.batch(
     [
       "CREATE TABLE IF NOT EXISTS bots (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
       "CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
@@ -31,24 +30,74 @@ async function open(): Promise<Client> {
         generation INTEGER NOT NULL DEFAULT 0,
         last_read_at TEXT
       )`,
+      "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (2, datetime('now'))",
     ],
     "write",
   );
-  return db;
+  const versions = await client.execute("SELECT MAX(version) AS version FROM schema_migrations");
+  const version = Number(versions.rows[0]?.version ?? LEGACY_SCHEMA_VERSION);
+  if (version < 3) {
+    await client.batch(
+      [
+        `CREATE TABLE IF NOT EXISTS plans (
+          id TEXT PRIMARY KEY,
+          instruction TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('running','succeeded','failed','cancelled')),
+          output TEXT,
+          error TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+        `CREATE TABLE IF NOT EXISTS tasks (
+          id TEXT PRIMARY KEY,
+          plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+          assigned_agent TEXT NOT NULL,
+          description TEXT NOT NULL,
+          dependencies TEXT NOT NULL DEFAULT '[]',
+          status TEXT NOT NULL CHECK (status IN ('pending','ready','running','awaiting_approval','succeeded','failed','cancelled','timed_out')),
+          approval_required INTEGER NOT NULL DEFAULT 0,
+          started_at TEXT,
+          completed_at TEXT,
+          output TEXT,
+          error TEXT,
+          retry_count INTEGER NOT NULL DEFAULT 0,
+          timeout_ms INTEGER NOT NULL DEFAULT 300000,
+          retry_after TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+        "CREATE INDEX IF NOT EXISTS tasks_by_plan ON tasks (plan_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS tasks_by_status ON tasks (status, retry_after)",
+        `CREATE TABLE IF NOT EXISTS task_events (
+          id TEXT PRIMARY KEY,
+          task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+          event_type TEXT NOT NULL,
+          from_status TEXT,
+          to_status TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL
+        )`,
+        "CREATE INDEX IF NOT EXISTS task_events_by_task ON task_events (task_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS task_events_by_plan ON task_events (plan_id, created_at)",
+        "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (3, datetime('now'))",
+      ],
+      "write",
+    );
+  }
+  return client;
 }
 
 export function db(): Promise<Client> {
   const cached = g.__opencrewbotDb;
   if (cached?.url === APP_DB_URL && cached.schema === SCHEMA_VERSION) return cached.client;
-  // Close the old connection (an older build cached the bare promise).
   const stale = cached && "client" in cached ? cached.client : (cached as unknown as Promise<Client> | undefined);
   void stale?.then((c) => c.close()).catch(() => {});
   const client = open();
   g.__opencrewbotDb = { url: APP_DB_URL, schema: SCHEMA_VERSION, client };
   return client;
 }
-
-// ── settings (small JSON values) ────────────────────────────────────────
 
 export async function getSetting<T>(key: string): Promise<T | undefined> {
   const rows = await (await db()).execute({ sql: "SELECT data FROM settings WHERE key = ?", args: [key] });
@@ -62,21 +111,13 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
   });
 }
 
-// ── bots ────────────────────────────────────────────────────────────────
-
-/** Fill in fields added after a bot was saved, so older rows keep working. */
 function normalizeBot(raw: Bot): Bot {
-  return {
-    ...raw,
-    connections: raw.connections ?? [],
-  };
+  return { ...raw, connections: raw.connections ?? [] };
 }
 
 export async function listBots(): Promise<Bot[]> {
   const rows = await (await db()).execute("SELECT data FROM bots");
-  return rows.rows
-    .map((r) => normalizeBot(JSON.parse(String(r.data)) as Bot))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return rows.rows.map((r) => normalizeBot(JSON.parse(String(r.data)) as Bot)).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function getBot(id: string): Promise<Bot | null> {
@@ -85,23 +126,16 @@ export async function getBot(id: string): Promise<Bot | null> {
 }
 
 export async function saveBot(bot: Bot): Promise<void> {
-  await (await db()).execute({
-    sql: "INSERT INTO bots (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
-    args: [bot.id, JSON.stringify(bot)],
-  });
+  await (await db()).execute({ sql: "INSERT INTO bots (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data", args: [bot.id, JSON.stringify(bot)] });
 }
 
 export async function deleteBotRow(id: string): Promise<void> {
   await (await db()).execute({ sql: "DELETE FROM bots WHERE id = ?", args: [id] });
 }
 
-// ── rooms ───────────────────────────────────────────────────────────────
-
 export async function listRooms(): Promise<Room[]> {
   const rows = await (await db()).execute("SELECT data FROM rooms");
-  return rows.rows
-    .map((r) => JSON.parse(String(r.data)) as Room)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return rows.rows.map((r) => JSON.parse(String(r.data)) as Room).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
 export async function getRoom(id: string): Promise<Room | null> {
@@ -110,17 +144,12 @@ export async function getRoom(id: string): Promise<Room | null> {
 }
 
 export async function saveRoom(room: Room): Promise<void> {
-  await (await db()).execute({
-    sql: "INSERT INTO rooms (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data",
-    args: [room.id, JSON.stringify(room)],
-  });
+  await (await db()).execute({ sql: "INSERT INTO rooms (id, data) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data", args: [room.id, JSON.stringify(room)] });
 }
 
 export async function deleteRoomRow(id: string): Promise<void> {
   await (await db()).execute({ sql: "DELETE FROM rooms WHERE id = ?", args: [id] });
 }
-
-// ── messages ────────────────────────────────────────────────────────────
 
 export async function saveMessage(message: ChatMessage): Promise<void> {
   await (await db()).execute({
@@ -144,7 +173,6 @@ export async function clearMessages(conversationId: ConversationId): Promise<voi
   await (await db()).execute({ sql: "DELETE FROM messages WHERE conversation_id = ?", args: [conversationId] });
 }
 
-/** The newest message per conversation, for sidebar previews. */
 export async function lastMessages(): Promise<Map<ConversationId, ChatMessage>> {
   const rows = await (await db()).execute(
     `SELECT m.data FROM messages m
@@ -177,12 +205,8 @@ export async function markRead(conversationId: ConversationId): Promise<void> {
   });
 }
 
-/** Bumped by "Clear chat" so each bot starts a fresh model-side thread. */
 export async function conversationGeneration(conversationId: ConversationId): Promise<number> {
-  const rows = await (await db()).execute({
-    sql: "SELECT generation FROM conversations WHERE id = ?",
-    args: [conversationId],
-  });
+  const rows = await (await db()).execute({ sql: "SELECT generation FROM conversations WHERE id = ?", args: [conversationId] });
   return rows.rows[0] ? Number(rows.rows[0].generation) : 0;
 }
 
@@ -193,4 +217,209 @@ export async function bumpGeneration(conversationId: ConversationId): Promise<nu
     args: [conversationId],
   });
   return conversationGeneration(conversationId);
+}
+
+function mapPlan(row: Row | undefined): PlanRecord | null {
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    instruction: String(row.instruction),
+    status: String(row.status) as PlanStatus,
+    output: row.output === null ? null : String(row.output),
+    error: row.error === null ? null : String(row.error),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+function mapTask(row: Row): TaskRecord {
+  return {
+    id: String(row.id),
+    planId: String(row.plan_id),
+    assignedAgent: String(row.assigned_agent),
+    description: String(row.description),
+    dependencies: JSON.parse(String(row.dependencies || "[]")) as string[],
+    status: String(row.status) as TaskStatus,
+    approvalRequired: Number(row.approval_required) === 1,
+    startedAt: row.started_at === null ? null : String(row.started_at),
+    completedAt: row.completed_at === null ? null : String(row.completed_at),
+    output: row.output === null ? null : String(row.output),
+    error: row.error === null ? null : String(row.error),
+    retryCount: Number(row.retry_count),
+    timeoutMs: Number(row.timeout_ms),
+    retryAfter: row.retry_after === null ? null : String(row.retry_after),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export interface TaskEventRecord {
+  id: string;
+  taskId: string;
+  planId: string;
+  eventType: string;
+  fromStatus: string | null;
+  toStatus: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+function mapTaskEvent(row: Row): TaskEventRecord {
+  return {
+    id: String(row.id),
+    taskId: String(row.task_id),
+    planId: String(row.plan_id),
+    eventType: String(row.event_type),
+    fromStatus: row.from_status === null ? null : String(row.from_status),
+    toStatus: String(row.to_status),
+    details: JSON.parse(String(row.details || "{}")) as Record<string, unknown>,
+    createdAt: String(row.created_at),
+  };
+}
+
+export async function createPlanWithTasks(plan: PlanRecord, tasks: TaskRecord[]): Promise<void> {
+  const client = await db();
+  const tx = await client.transaction("write");
+  try {
+    await tx.execute({
+      sql: "INSERT INTO plans (id, instruction, status, output, error, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      args: [plan.id, plan.instruction, plan.status, plan.output, plan.error, plan.createdAt, plan.updatedAt],
+    });
+    for (const task of tasks) {
+      await tx.execute({
+        sql: `INSERT INTO tasks (id, plan_id, assigned_agent, description, dependencies, status, approval_required,
+              started_at, completed_at, output, error, retry_count, timeout_ms, retry_after, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [task.id, task.planId, task.assignedAgent, task.description, JSON.stringify(task.dependencies), task.status, Number(task.approvalRequired), task.startedAt, task.completedAt, task.output, task.error, task.retryCount, task.timeoutMs, task.retryAfter, task.createdAt, task.updatedAt],
+      });
+      await tx.execute({
+        sql: "INSERT INTO task_events (id, task_id, plan_id, event_type, from_status, to_status, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        args: [randomUUID(), task.id, plan.id, "task_created", null, task.status, JSON.stringify({ assignedAgent: task.assignedAgent, dependencies: task.dependencies }), task.createdAt],
+      });
+    }
+    await tx.commit();
+  } catch (error) {
+    await tx.rollback();
+    throw error;
+  }
+}
+
+export async function getPlan(id: string): Promise<PlanRecord | null> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM plans WHERE id = ?", args: [id] });
+  return mapPlan(rows.rows[0]);
+}
+
+export async function listPlans(limit = 50): Promise<PlanRecord[]> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM plans ORDER BY created_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((row) => mapPlan(row)!).filter(Boolean);
+}
+
+export async function listRunningPlans(): Promise<PlanRecord[]> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM plans WHERE status = 'running' ORDER BY created_at", args: [] });
+  return rows.rows.map((row) => mapPlan(row)!).filter(Boolean);
+}
+
+export async function listTasks(planId: string): Promise<TaskRecord[]> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM tasks WHERE plan_id = ? ORDER BY created_at, id", args: [planId] });
+  return rows.rows.map(mapTask);
+}
+
+export async function listAllTasks(): Promise<TaskRecord[]> {
+  const rows = await (await db()).execute("SELECT * FROM tasks ORDER BY created_at, id");
+  return rows.rows.map(mapTask);
+}
+
+export async function listTasksByStatus(status: TaskStatus): Promise<TaskRecord[]> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM tasks WHERE status = ?", args: [status] });
+  return rows.rows.map(mapTask);
+}
+
+export async function getTask(id: string): Promise<TaskRecord | null> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM tasks WHERE id = ?", args: [id] });
+  return rows.rows[0] ? mapTask(rows.rows[0]) : null;
+}
+
+const TASK_COLUMNS: Partial<Record<keyof TaskRecord, string>> = {
+  assignedAgent: "assigned_agent",
+  description: "description",
+  dependencies: "dependencies",
+  status: "status",
+  approvalRequired: "approval_required",
+  startedAt: "started_at",
+  completedAt: "completed_at",
+  output: "output",
+  error: "error",
+  retryCount: "retry_count",
+  timeoutMs: "timeout_ms",
+  retryAfter: "retry_after",
+  updatedAt: "updated_at",
+};
+
+function taskValue(key: keyof TaskRecord, value: unknown): string | number | null {
+  if (key === "dependencies") return JSON.stringify(value);
+  if (key === "approvalRequired") return value ? 1 : 0;
+  if (value === null || value === undefined) return null;
+  if (typeof value === "string" || typeof value === "number") return value;
+  return String(value);
+}
+export async function changeTask(
+  taskId: string,
+  from: TaskStatus[],
+  to: TaskStatus,
+  patch: Partial<TaskRecord>,
+  eventType: string,
+  details: Record<string, unknown> = {},
+): Promise<TaskRecord | null> {
+  const client = await db();
+  const tx = await client.transaction("write");
+  try {
+    const taskPatch = { ...patch, updatedAt: patch.updatedAt ?? new Date().toISOString() };
+  const fields = Object.entries(taskPatch).filter(([key]) => TASK_COLUMNS[key as keyof TaskRecord]);
+    const sets = ["status = ?", ...fields.map(([key]) => TASK_COLUMNS[key as keyof TaskRecord] + " = ?")];
+    const args: Array<string | number | null> = [to, ...fields.map(([key, value]) => taskValue(key as keyof TaskRecord, value)), taskId, ...from];
+    const result = await tx.execute({ sql: "UPDATE tasks SET " + sets.join(", ") + " WHERE id = ? AND status IN (" + from.map(() => "?").join(",") + ")", args });
+    if (result.rowsAffected !== 1) {
+      await tx.rollback();
+      return null;
+    }
+    const previous = await tx.execute({ sql: "SELECT plan_id, status FROM tasks WHERE id = ?", args: [taskId] });
+    const row = previous.rows[0];
+    if (!row) {
+      await tx.rollback();
+      return null;
+    }
+    const toStatus = to;
+    await tx.execute({
+      sql: "INSERT INTO task_events (id, task_id, plan_id, event_type, from_status, to_status, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+      args: [randomUUID(), taskId, String(row.plan_id), eventType, from[0] ?? null, toStatus, JSON.stringify(details), new Date().toISOString()],
+    });
+    const updated = await tx.execute({ sql: "SELECT * FROM tasks WHERE id = ?", args: [taskId] });
+    await tx.commit();
+    return updated.rows[0] ? mapTask(updated.rows[0]) : null;
+  } catch (error) {
+    await tx.rollback();
+    throw error;
+  }
+}
+
+export async function changePlan(id: string, from: PlanStatus[], to: PlanStatus, patch: Partial<PlanRecord> = {}): Promise<PlanRecord | null> {
+  const columns: Partial<Record<keyof PlanRecord, string>> = { instruction: "instruction", output: "output", error: "error", updatedAt: "updated_at" };
+  const fields = Object.entries(patch).filter(([key]) => columns[key as keyof PlanRecord]);
+  const sets = ["status = ?", ...fields.map(([key]) => columns[key as keyof PlanRecord] + " = ?")];
+  const args: Array<string | number | null> = [to, ...fields.map(([, value]) => value as string | null), id, ...from];
+  const result = await (await db()).execute({ sql: "UPDATE plans SET " + sets.join(", ") + " WHERE id = ? AND status IN (" + from.map(() => "?").join(",") + ")", args });
+  if (result.rowsAffected !== 1) return null;
+  return getPlan(id);
+}
+
+export async function listTaskEvents(planId: string, limit = 200): Promise<TaskEventRecord[]> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM task_events WHERE plan_id = ? ORDER BY created_at DESC LIMIT ?", args: [planId, limit] });
+  return rows.rows.map(mapTaskEvent);
+}
+
+export async function getPlanDetails(id: string): Promise<{ plan: PlanRecord; tasks: TaskRecord[]; events: TaskEventRecord[] } | null> {
+  const plan = await getPlan(id);
+  if (!plan) return null;
+  const [tasks, events] = await Promise.all([listTasks(id), listTaskEvents(id)]);
+  return { plan, tasks, events };
 }

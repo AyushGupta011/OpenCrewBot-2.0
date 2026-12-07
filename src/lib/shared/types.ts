@@ -52,6 +52,50 @@ export interface Room {
 
 export type RoomInput = Omit<Room, "id" | "createdAt">;
 
+export type TaskStatus = "pending" | "ready" | "running" | "awaiting_approval" | "succeeded" | "failed" | "cancelled" | "timed_out";
+export type PlanStatus = "running" | "succeeded" | "failed" | "cancelled";
+
+export interface ExecutionPlan {
+  id: string;
+  instruction: string;
+  status: PlanStatus;
+  output: string | null;
+  error: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ExecutionTask {
+  id: string;
+  planId: string;
+  assignedAgent: string;
+  description: string;
+  dependencies: string[];
+  status: TaskStatus;
+  approvalRequired: boolean;
+  startedAt: string | null;
+  completedAt: string | null;
+  output: string | null;
+  error: string | null;
+  retryCount: number;
+  timeoutMs: number;
+  retryAfter: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TaskEvent {
+  id: string;
+  taskId: string;
+  planId: string;
+  eventType: string;
+  fromStatus: string | null;
+  toStatus: string;
+  details: Record<string, unknown>;
+  createdAt: string;
+}
+
+export type ExecutionPlanWithTasks = ExecutionPlan & { tasks: ExecutionTask[] };
 /** `dm:<botId>` or `room:<roomId>`. */
 export type ConversationId = string;
 
@@ -140,7 +184,8 @@ export type ServerEvent =
   | { type: "memory-changed"; botId: string }
   /** A bot's Browserbase live view opened (url) or closed (null). */
   | { type: "browser-session"; botId: string; liveUrl: string | null }
-  | { type: "connections-changed" };
+  | { type: "connections-changed" }
+  | { type: "tasks-changed"; planId: string };
 
 /** An app from Composio's catalog, with this install's connection state. */
 export interface ComposioApp {

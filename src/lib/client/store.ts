@@ -21,6 +21,7 @@ export interface AppState {
   liveViews: Record<string, string>;
   /** Bumped when apps or MCP servers change, so views refetch them. */
   connectionsVersion: number;
+  tasksVersion: number;
 }
 
 export const initialState: AppState = {
@@ -36,6 +37,7 @@ export const initialState: AppState = {
   counted: {},
   liveViews: {},
   connectionsVersion: 0,
+  tasksVersion: 0,
 };
 
 export type Action =
@@ -166,6 +168,8 @@ function applyEvent(state: AppState, event: ServerEvent): AppState {
     }
     case "connections-changed":
       return { ...state, connectionsVersion: state.connectionsVersion + 1 };
+    case "tasks-changed":
+      return { ...state, tasksVersion: state.tasksVersion + 1 };
     case "bots-changed":
     case "rooms-changed":
       // The provider refetches the bootstrap payload for these.
