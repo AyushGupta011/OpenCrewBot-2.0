@@ -1,0 +1,42 @@
+﻿# Feature audit
+
+## Implemented
+
+- The app runs as a local Next.js 16.4.0 application. Dependencies are present in `node_modules`; the project uses pnpm and Node.js 22.14.0 in this workspace.
+- Bots can be created, edited and removed. Each has a role, instructions, a selected model, tool switches, an approval setting and a Markdown memory file. The database currently contains three bots: Scout, Quill and Atlas.
+- The app provides direct chats and rooms. Messages are stored in SQLite and chat updates are streamed to the browser over one server-sent events endpoint.
+- Each bot has a Mastra `Agent` and `AgentController`. The runtime creates a session for each bot and conversation, stores Mastra thread history separately, and forwards controller events into persisted chat message parts.
+- Rooms support explicit @mentions, `@everyone`, lead responder mode, and Auto routing through Jev when configured. Bots can hand work to another room member by mentioning them; handoffs are capped at two hops.
+- Per-bot memory is stored in `data/workspaces/<botId>/MEMORY.md`. The prompt reads the file when it is built for a model call. The app has memory tools and an editor in the bot inspector. Writes apply heuristic secret redaction.
+- Optional tool implementations exist for Tavily search, QuickJS code mode, Browserbase, MCP servers, and Composio apps. They are conditional on their keys or connection configuration.
+- Chat supports Mastra tool approval cards, ask-user question cards, and a Stop action. The current data has one room, Studio.
+- On startup, `boot()` marks persisted streaming messages as stopped with an interruption note. This is cleanup, not task resumption.
+
+## Partially implemented
+
+- Approval is configured on Mastra session categories. `read`, `edit` and `other` are allowed; `mcp` and `execute` ask unless the bot has Full access. Tool classification uses a few names and heuristics. Memory edits therefore run without approval, and this is not a central policy gate around every execution path. There is no Controlled Access tier, approval centre, append-only audit log, policy limit, or complete action preview.
+- Room collaboration is chat-based and sequential. Initial responders are processed one at a time, and delegation is represented by text @mentions. There are no typed collaboration messages, parallel work queue, per-plan budgets, duplicate-delegation protection, or pause/resume controls.
+- Model selection is per bot and the catalog can be fetched from Nebius Token Factory. The model call is wired to the Nebius provider; there is no provider abstraction, task routing, fallback model, or aggregate plan/task cost accounting. Reply usage and estimated cost are shown when available.
+- MCP server settings, including tokens and extra headers, are persisted as plain JSON values in the app database/settings. Composio account credentials are managed by Composio; the app stores a Composio user id in settings. No encryption-at-rest layer for locally stored MCP credentials was found. Secret redaction is limited to memory writes and does not establish general log/UI redaction.
+- The app has a restart sweep for streaming messages, but no resumable execution record. Approval and live session state are held in process memory. Restart behavior for an in-flight turn was not tested by killing the server during this audit.
+- `db.ts` creates tables with `CREATE TABLE IF NOT EXISTS` and a process-local schema version. It does not define a versioned migration history. The application database stores bot/room/message JSON payloads rather than normalized fields for a task engine.
+- The product assumes one local owner and has no sign-in or user authorization layer. The existing host checks and loopback listener are useful local safeguards, not multi-user access control.
+
+## Simulated or mocked
+
+- The live app was reached at `http://127.0.0.1:3000/api/bootstrap`. It reported `mock: true`, three bots, one room, four conversation summaries and 18 model options. The status reported Nebius, Tavily, Jev, Browserbase and Composio keys all absent. No secret values were read.
+- Without `NEBIUS_API_KEY`, `mock-model.ts` uses a scripted model. It recognizes a small set of phrases such as `remember`, `ask me`, `open <url>` and `search`. It is useful for exercising selected UI/tool paths but does not plan or solve arbitrary business problems.
+- With no Tavily or Browserbase key, those integrations are unavailable. No Composio app or MCP server was verified live in this audit. The code contains live integration clients, but their presence is not evidence of a working credentialed integration.
+- The 18 model options in this run came from the static catalog because the Nebius key was absent. README screenshots and sample descriptions are marked as staged examples; they are not evidence of current live behavior.
+
+## Missing
+
+No test script or test/spec files were found under `src` during this audit. There is no Chief of Staff planner, validated plan schema, dependency-aware task scheduler, task history table, task dashboard, task retry/timeout/cancel engine, task-level restart recovery, synthesizer, or mid-run replanning. There is no agent factory or capability registry; the three seeded bots are hard-coded in `service.ts`. There is no scheduled workflow service or persistent job definition.
+
+There is no central policy gate, three-level permission model, action-specific policy preview, approval centre, durable approval state, append-only audit log, encrypted credential store, or tests proving rejected side effects do not happen. There are no project/shared/user/decision/task memory files, provenance records, or memory event log. There is no skill loader or skills manager, and no server-side spreadsheet analysis tool or chart rendering.
+
+There is no plan-scoped multi-agent room protocol, four-room baseline, delegation budget/loop control, or durable room pause/resume. There is no verified live integration evidence, per-integration LIVE/MOCK status manager, multi-provider model router, local OpenAI-compatible model endpoint, or fallback routing. There is no task dashboard, approval centre, memory manager beyond per-bot memory, skills/tools manager, model configuration area beyond per-bot selection, scheduled workflows page, or execution history page.
+
+To support the requested system, the current chat runtime can remain the agent-call adapter, but orchestration needs a durable task/plan engine in SQLite and a policy wrapper at the actual tool execution boundary. `runtime.ts`, `tools.ts`, `connectors.ts`, `rooms.ts`, `service.ts`, `db.ts`, the API routes, client store and app shell would need extension. Existing process-local session maps are not a durable scheduler. The hard-coded seed path should be replaced or supplemented by validated persisted agent specs. The current memory file implementation can inform the Markdown format, but needs multiple scopes, provenance and an append-only event store. Integrations and models need explicit verified status and provider interfaces before they can be represented as live capabilities.
+
+

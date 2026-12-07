@@ -1,0 +1,21 @@
+﻿Phase 0 checks
+Date: 2026-12-07 (client date)
+
+Environment
+- Node.js: v22.14.0
+- Dependencies were already present in node_modules; pnpm install was not run.
+- The repository's dev server was already listening on 127.0.0.1:3000.
+
+App check
+- GET http://127.0.0.1:3000/api/bootstrap: succeeded.
+- Response summary: mock=true; 3 bots; 1 room; 4 conversation summaries; 18 model options; Nebius, Tavily, Jev, Browserbase and Composio key flags all false.
+- A second `pnpm dev` attempt selected port 3001 and exited after Next.js detected the existing dev server for this checkout. The existing port 3000 server remained available.
+
+Repository checks
+- `pnpm.cmd exec tsc --noEmit`: passed (exit 0, no diagnostics).
+- Initial `pnpm.cmd lint` sandbox run: blocked opening pnpm's store operation lock (access denied).
+- `pnpm.cmd lint` with elevated access: passed (exit 0, no diagnostics).
+- No test script or test/spec files were found under `src`; no test suite ran in Phase 0.
+
+Scope
+- No application source files were changed. No chat message was sent during the audit.
