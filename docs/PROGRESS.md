@@ -10,26 +10,31 @@ Updated: 2026-12-08
 - Installed Mastra versions, workflow persistence/parallel/suspend/resume capabilities, model fallback/selection, and the reason for the application-owned runner are recorded in `docs/DECISIONS.md`.
 - Direct dependency licenses and the built-in test runner license are recorded in `docs/LICENSES.md`. No new third-party package was added.
 - `docs/FEATURE_AUDIT.md` now has a separate Architectural limitations section documenting the process-local event bus/sessions and same-process execution requirement.
+- Phase 2 foundation: added a Zod plan schema, capability and dependency validation, one correction attempt, mock-labelled planner drafts, a reviewed agent factory flow, capability-aware persisted agent records, and deterministic aggregation of succeeded task outputs.
+- Added five general-purpose seed roles to the persisted registry and verified the workspace has eight seeded agents. Saved a ninth agent, Evidence Reviewer, through the UI and confirmed it opened in a direct chat without a restart.
+- Added migration 5 for task capability and expected-output fields. The legacy migration test now verifies the new columns while preserving prior data.
+- Added architecture, live/mock, and cost/dependency documentation. The mock planner and agent drafts were smoke-tested through the running app; no credentials were used.
 
 ## In progress
 
-- Phase 2 and later remain outstanding. The feature audit and known-limitations document identify the current boundaries.
+- Phase 2 is in progress. Mid-run re-planning and model-generated synthesis remain unfinished. Later phases have not started.
 - Step 0/Phase 1 checks have passed: `pnpm.cmd exec tsc --noEmit` exit 0, `pnpm.cmd lint` exit 0, and `pnpm.cmd test` exit 0 with 10 tests passed. Evidence: `docs/evidence/phase-1-checks.txt`.
-- Step 0/Phase 1 commit and requested push are pending. Phase 2 and later are not started.
+- Phase 2 final checks passed: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `pnpm.cmd test` exit 0 with 14 passed and 0 failed. Evidence: `docs/evidence/phase-2-planner-smoke.txt`.
 
 ## Next
 
-1. Commit the Step 0/Phase 1 follow-ups.
-2. Continue the planner and agent factory work in Phase 2.
-3. Repeat the required checks, evidence capture, progress update and commits at phase boundaries.
-4. Push to the configured origin if authentication/network access succeeds.
+1. Implement mid-run re-planning and finish Phase 2 with checks, evidence, progress update, commit and push.
+2. Implement the central policy gate and durable approvals in Phase 3.
+3. Continue the remaining phases in the requested order, recording missing credentials and unverified LIVE claims.
 
 ## Known issues
 
 - Next.js 16.4.0 is not upgraded per instruction. See `docs/KNOWN_LIMITATIONS.md`.
 - No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
-- Planner, agent factory, central policy gate, scoped memory, skills, spreadsheet analysis, room protocol, live integrations, provider routing, persistent scheduler, and requested demonstrations are not implemented/evidenced.
+- Planner and agent factory live model generation are not credential-verified; mock mode returns a single generic task and template-based agent draft. Mid-run replanning and model-generated synthesis are not implemented.
+- Central policy gate, scoped memory, skills, spreadsheet analysis, typed room protocol, live integrations, provider routing, persistent scheduler, and requested demonstrations remain incomplete.
+- Planner and agent factory live model output remain unverified because credentials are absent. Mid-run re-planning is still missing; the current preview is pre-run only.
 
 ## Decisions made
 
@@ -42,9 +47,9 @@ Updated: 2026-12-08
 
 | Minimum | Status | Evidence |
 | --- | --- | --- |
-| 8 configured agents | Not met (3 seeded bots) | `docs/FEATURE_AUDIT.md` |
+| 8 configured agents | Met (8 seeded; ninth dynamic agent saved) | `docs/evidence/phase-2-planner-smoke.txt` |
 | 4 rooms | Not met (1 existing room) | `docs/FEATURE_AUDIT.md` |
-| Dynamic agent creation | Not met | `docs/FEATURE_AUDIT.md` |
+| Dynamic agent creation | Met (reviewed spec saved and immediately usable) | `docs/evidence/phase-2-planner-smoke.txt` |
 | Parallel execution | Met for plan tasks | `tests/task-engine.test.mjs` |
 | Individual and shared project memory | Not met (individual bot Markdown only) | `docs/ARCHITECTURE_BASELINE.md` |
 | 8 skills | Not met | `docs/FEATURE_AUDIT.md` |

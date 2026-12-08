@@ -3,7 +3,7 @@
 ## Implemented
 
 - The app runs as a local Next.js 16.4.0 application. Dependencies are present in `node_modules`; the project uses pnpm and Node.js 22.14.0 in this workspace.
-- Bots can be created, edited and removed. Each has a role, instructions, a selected model, tool switches, an approval setting and a Markdown memory file. The database currently contains three bots: Scout, Quill and Atlas.
+- Agents can be created, edited and removed. Each has a role, description, capability list, instructions, expected-output format, selected model, tool switches, an approval setting and a Markdown memory file. Existing records are persisted in SQLite as the agent registry. Startup seed data adds five general-purpose roles to the original Scout, Quill and Atlas. The verified workspace currently has nine agents after saving Evidence Reviewer through the agent form.
 - The app provides direct chats and rooms. Messages are stored in SQLite and chat updates are streamed to the browser over one server-sent events endpoint.
 - Each bot has a Mastra `Agent` and `AgentController`. The runtime creates a session for each bot and conversation, stores Mastra thread history separately, and forwards controller events into persisted chat message parts.
 - Rooms support explicit @mentions, `@everyone`, lead responder mode, and Auto routing through Jev when configured. Bots can hand work to another room member by mentioning them; handoffs are capped at two hops.
@@ -12,7 +12,10 @@
 - Chat supports Mastra tool approval cards, ask-user question cards, and a Stop action. The current data has one room, Studio.
 - On startup, `boot()` marks persisted streaming messages as stopped with an interruption note. This is cleanup, not task resumption.
 - Phase 1 adds a validated plan/task API and task dashboard. Plans can run dependency-aware tasks concurrently through the existing agent runtime, with status history, approval holds, retries, timeouts, and cancellation. The task scheduler is a hot-reload-safe `globalThis` singleton in the Next.js server process.
-- SQLite migration 3 adds `plans`, `tasks` and `task_events`; migration 4 adds the `interrupted` task state while preserving existing task/event rows. The disposable legacy database test confirms an existing bot and plan/task/event data survive migration.
+- Phase 2 adds a Zod plan schema and a Chief of Staff draft endpoint. The planner checks task ids, task limit, required capabilities, assigned agents, dependency references and cycles in code, and retries once with validation errors. In live mode it uses the configured planning agent model. With the current missing Nebius key it returns a one-task MOCK fallback, labelled in the UI. The dashboard previews the draft before the user runs it.
+- The agent form accepts a natural-language agent description, drafts a validated spec, and lets the user review and save it. A MOCK draft uses a least-privilege template and is labelled. A saved agent is stored with capabilities and can be used immediately. The current workspace has eight seeded roles and one dynamically saved Evidence Reviewer.
+- Plan completion assembles the outputs of succeeded tasks under their task headings. This is deterministic aggregation; it does not call a second model for editorial synthesis.
+- SQLite migration 3 adds `plans`, `tasks` and `task_events`; migration 4 adds the `interrupted` task state; migration 5 adds required capabilities and expected output. The disposable legacy database test confirms existing records and task/event history survive migration.
 - The built-in Node.js test runner covers dependency ordering and output handoff, parallel overlap with a concurrency cap, retry/backoff, timeout, task cancellation, plan cancellation, restart recovery without automatic replay, explicit resume, transcript load failure/retry, and legacy migration.
 
 ## Partially implemented
@@ -27,18 +30,18 @@
 
 ## Simulated or mocked
 
-- The app was reached at `http://127.0.0.1:3000/api/bootstrap` and in an isolated Phase 1 run at `http://127.0.0.1:3001/api/bootstrap`. The isolated run reported `mock: true`, three bots, and all five integration keys absent. Its plan API executed one task to `succeeded`; the returned output identified Scout as running on the mock model. No secret values were read.
+- The app was reached at `http://127.0.0.1:3000/api/bootstrap`. The current run reported `mock: true` and eight seeded agents before Evidence Reviewer was saved. Planner draft returned one generic task with `mock: true`; agent factory returned a mock template. No secret values were read.
 - Without `NEBIUS_API_KEY`, `mock-model.ts` uses a scripted model. It recognizes a small set of phrases such as `remember`, `ask me`, `open <url>` and `search`. It is useful for exercising selected UI/tool paths but does not plan or solve arbitrary business problems.
 - With no Tavily or Browserbase key, those integrations are unavailable. No Composio app or MCP server was verified live in this audit. The code contains live integration clients, but their presence is not evidence of a working credentialed integration.
 - The 18 model options in this run came from the static catalog because the Nebius key was absent. README screenshots and sample descriptions are marked as staged examples; they are not evidence of current live behavior.
 
 ## Missing
 
-The Phase 1 API accepts a caller-supplied task plan; there is no Chief of Staff planner to derive plans from a natural-language goal, synthesizer, or mid-run replanning. There is no agent factory or capability registry; the three seeded bots are hard-coded in `service.ts`. There is no scheduled workflow service or persistent job definition.
+The planner and agent factory have no credentialed live-model verification in this workspace. The mock planner does not decompose a goal into multiple tasks. Mid-run replanning to keep, cancel or modify pending tasks is not implemented. There is no model-generated synthesis step; final output is a deterministic concatenation of successful task results. Seed roles are ordinary persisted registry records; dynamically created agent records are also persisted in SQLite and usable immediately. There is no scheduled workflow service or persistent job definition.
 
 There is no central policy gate, three-level permission model, action-specific policy preview, approval centre, durable approval state, append-only audit log, encrypted credential store, or tests proving rejected side effects do not happen. There are no project/shared/user/decision/task memory files, provenance records, or memory event log. There is no skill loader or skills manager, and no server-side spreadsheet analysis tool or chart rendering.
 
-There is no plan-scoped multi-agent room protocol, four-room baseline, delegation budget/loop control, or durable room pause/resume. There is no verified live integration evidence, per-integration LIVE/MOCK status manager, multi-provider model router, local OpenAI-compatible model endpoint, or fallback routing. There is no central approval centre, memory manager beyond per-bot memory, skills/tools manager, model configuration area beyond per-bot selection, or scheduled workflows page.
+There is no plan-scoped multi-agent room protocol, four-room baseline, delegation budget/loop control, or durable room pause/resume. There is no verified live integration evidence, per-integration LIVE/MOCK status manager, multi-provider model router, local OpenAI-compatible model endpoint, or fallback routing. There is no central policy gate, three-level permission system, central approval centre, memory manager beyond per-agent memory, skills/tools manager, model configuration area beyond per-agent selection, or scheduled workflows page.
 
 ## Architectural limitations
 

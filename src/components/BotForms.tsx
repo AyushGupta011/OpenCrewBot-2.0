@@ -16,6 +16,8 @@ function blankBot(defaultModel: string): BotInput {
     name: "",
     title: "",
     description: "",
+    capabilities: [],
+    expectedOutputFormat: "Answer with a concise result and state important uncertainty.",
     instructions: "",
     emoji: "",
     color: BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)],
@@ -56,6 +58,8 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
   const defaultModel = state.models.find((m) => m.id === "MiniMaxAI/MiniMax-M3")?.id ?? state.models[0]?.id ?? "MiniMaxAI/MiniMax-M3";
   const [initial, setInitial] = useState<BotInput>(() => (bot ? { ...bot } : blankBot(defaultModel)));
   const [form, setForm] = useState<BotInput>(initial);
+  const [agentRequest, setAgentRequest] = useState("");
+  const [agentDraftIsMock, setAgentDraftIsMock] = useState(false);
   const [saving, setSaving] = useState(false);
   const keys = state.status?.keys;
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
@@ -79,6 +83,21 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
       }
     } catch (error) {
       toast(error instanceof Error ? error.message : "Couldn't save.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const draftAgent = async () => {
+    if (!agentRequest.trim()) { toast("Describe the agent you want to create."); return; }
+    setSaving(true);
+    try {
+      const result = await api.draftAgent(agentRequest.trim());
+      setForm((current) => ({ ...current, ...result.spec }));
+      setAgentDraftIsMock(result.mock);
+      toast(result.mock ? "MOCK agent draft created. Review each field before saving." : "Agent draft ready. Review each field before saving.");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Couldn't draft the agent.");
     } finally {
       setSaving(false);
     }
@@ -138,6 +157,9 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
             placeholder="Finds things out on the web and comes back with sourced answers."
           />
         </Field>
+        <Field label="Capabilities" hint="Comma-separated skills used by the Chief of Staff to assign tasks.">
+          <input className={inputClass} value={(form.capabilities ?? []).join(", ")} onChange={(e) => set("capabilities", e.target.value.split(",").map((item) => item.trim()).filter(Boolean))} placeholder="research, source evaluation, writing" />
+        </Field>
         <Field label="Instructions" hint="How it should work and talk. Part of its system prompt.">
           <textarea
             className={clsx(inputClass, "min-h-28 resize-y leading-relaxed")}
@@ -145,6 +167,14 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
             onChange={(e) => set("instructions", e.target.value)}
             placeholder="Research before answering anything time-sensitive. Cite the URLs you used."
           />
+        </Field>
+        <Field label="Describe an agent to draft" hint="The draft fills this form. Review it and save to add the agent to the workspace.">
+          <textarea className={clsx(inputClass, "min-h-20 resize-y")} value={agentRequest} onChange={(e) => setAgentRequest(e.target.value)} placeholder="Create an agent that compares technical proposals against stated requirements and flags unsupported claims." />
+        </Field>
+        <Button variant="secondary" onClick={() => void draftAgent()} disabled={saving || !agentRequest.trim()}>{saving ? "Drafting…" : "Draft agent settings"}</Button>
+        {agentDraftIsMock && <p className="rounded-xl bg-warn/10 px-3 py-2 text-[12px] text-warn">MOCK agent draft: the local fallback copied your description into a least-privilege template. It did not use a live model.</p>}
+        <Field label="Expected output" hint="The format or level of detail this agent should return.">
+          <input className={inputClass} value={form.expectedOutputFormat ?? ""} maxLength={1000} onChange={(e) => set("expectedOutputFormat", e.target.value)} placeholder="A concise report with sources and open questions" />
         </Field>
 
         {/* Not a <label>: the picker holds buttons and its own search field. */}

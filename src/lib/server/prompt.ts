@@ -9,6 +9,7 @@ export function systemPrompt(bot: Bot, capabilities: string[], toolInstructions:
     `You are ${bot.name}${bot.title ? `, ${bot.title}` : ""}.${bot.description ? ` ${bot.description}` : ""}`,
   );
   if (bot.instructions.trim()) sections.push(`## Your instructions\n${bot.instructions.trim()}`);
+  if (bot.expectedOutputFormat.trim()) sections.push(`## Expected output\n${bot.expectedOutputFormat.trim()}`);
 
   sections.push(
     [

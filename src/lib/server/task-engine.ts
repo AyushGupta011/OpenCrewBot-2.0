@@ -11,6 +11,8 @@ export interface TaskDraft {
   key: string;
   assignedAgent: string;
   description: string;
+  requiredCapabilities?: string[];
+  expectedOutput?: string;
   dependencies?: string[];
   approvalRequired?: boolean;
   timeoutMs?: number;
@@ -66,7 +68,9 @@ async function executeAgentTask(task: TaskRecord, upstream: Record<string, strin
     "Return the task result clearly. Do not claim tools or research ran unless they did.",
     plan ? "Plan instruction: " + plan.instruction : "",
     dependencies ? "Completed dependency outputs:\n" + dependencies : "",
+    task.requiredCapabilities.length ? "Required capabilities: " + task.requiredCapabilities.join(", ") : "",
     "Task: " + task.description,
+    task.expectedOutput ? "Expected output: " + task.expectedOutput : "",
   ].filter(Boolean).join("\n\n");
   const conversationId = taskConversationId(task.id);
   const stop = () => void stopConversation(conversationId);
@@ -137,7 +141,19 @@ function validatePlan(input: CreatePlanInput, bots: Bot[]): void {
     if (keys.has(task.key)) throw new InputError("Task keys must be unique: " + task.key);
     keys.add(task.key);
     if (!knownBots.has(task.assignedAgent)) throw new InputError("Unknown agent for task " + task.key + ".");
+    const assigned = bots.find((bot) => bot.id === task.assignedAgent)!;
+    const availableCapabilities = new Set([
+      ...assigned.capabilities,
+      assigned.title.toLowerCase(),
+      ...(assigned.tools.webSearch ? ["web research"] : []),
+      ...(assigned.tools.memory ? ["memory"] : []),
+      ...(assigned.tools.codeMode ? ["code execution"] : []),
+      ...(assigned.tools.browser ? ["browser research"] : []),
+    ].map((capability) => capability.toLowerCase()));
+    for (const required of task.requiredCapabilities ?? []) if (!availableCapabilities.has(required.toLowerCase())) throw new InputError("Agent " + assigned.name + " lacks capability " + required + " for task " + task.key + ".");
     if (!task.description?.trim() || task.description.length > 10_000) throw new InputError("Task " + task.key + " needs a description under 10,000 characters.");
+    if (task.requiredCapabilities && (task.requiredCapabilities.length > 20 || task.requiredCapabilities.some((capability) => !capability.trim() || capability.length > 80))) throw new InputError("Task " + task.key + " has invalid required capabilities.");
+    if (task.expectedOutput !== undefined && (!task.expectedOutput.trim() || task.expectedOutput.length > 2_000)) throw new InputError("Task " + task.key + " needs an expected output under 2,000 characters.");
     if (task.timeoutMs !== undefined && (!Number.isInteger(task.timeoutMs) || task.timeoutMs < 1_000 || task.timeoutMs > 86_400_000)) {
       throw new InputError("Task timeout must be between 1 second and 24 hours.");
     }
@@ -175,6 +191,8 @@ export async function createPlan(input: CreatePlanInput): Promise<{ plan: PlanRe
     planId: plan.id,
     assignedAgent: draft.assignedAgent,
     description: draft.description.trim(),
+    requiredCapabilities: draft.requiredCapabilities ?? [],
+    expectedOutput: draft.expectedOutput ?? "",
     dependencies: (draft.dependencies ?? []).map((key) => ids.get(key)!),
     status: "pending",
     approvalRequired: Boolean(draft.approvalRequired),

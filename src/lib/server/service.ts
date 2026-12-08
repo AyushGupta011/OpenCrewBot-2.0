@@ -45,7 +45,10 @@ async function sweepInterrupted() {
 const SEED_MARKER = join(DATA_DIR, ".seeded");
 
 async function seed() {
-  if (existsSync(SEED_MARKER)) return;
+  if (existsSync(SEED_MARKER)) {
+    await seedAdditionalAgents();
+    return;
+  }
   const tools = { webSearch: true, memory: true, codeMode: false, browser: false, askUser: true };
   const scout = await createBot({
     name: "Scout",
@@ -59,6 +62,7 @@ async function seed() {
     tools: { ...tools, codeMode: true },
     approval: "ask",
     pinned: true,
+    capabilities: ["research", "source evaluation", "web research"],
   });
   const quill = await createBot({
     name: "Quill",
@@ -72,6 +76,7 @@ async function seed() {
     tools: { ...tools, webSearch: false },
     approval: "ask",
     pinned: false,
+    capabilities: ["writing", "editing", "communications"],
   });
   const atlas = await createBot({
     name: "Atlas",
@@ -85,7 +90,9 @@ async function seed() {
     tools,
     approval: "ask",
     pinned: false,
+    capabilities: ["planning", "coordination", "project decomposition"],
   });
+  await seedAdditionalAgents();
   await createRoom({
     name: "Studio",
     topic: "Content and launches",
@@ -96,6 +103,22 @@ async function seed() {
     pinned: true,
   });
   writeFileSync(SEED_MARKER, new Date().toISOString());
+}
+
+async function seedAdditionalAgents(): Promise<void> {
+  const defaults: Array<Pick<BotInput, "name" | "title" | "description" | "instructions" | "emoji" | "color" | "capabilities"> & { tools: BotInput["tools"] }> = [
+    { name: "Analyst", title: "Data analysis", description: "Checks datasets and explains measured patterns.", instructions: "Inspect the data provided, calculate results from the available values, state assumptions, and separate observations from recommendations.", emoji: "∑", color: "#5974d9", capabilities: ["data analysis", "statistics", "spreadsheet analysis"], tools: { webSearch: false, memory: true, codeMode: true, browser: false, askUser: true } },
+    { name: "Operator", title: "Operations", description: "Turns goals into practical, sequenced operating steps.", instructions: "Map constraints, ownership, sequence and failure points. Ask for missing operational constraints rather than inventing them.", emoji: "⚙", color: "#a06b32", capabilities: ["operations", "process design", "risk identification"], tools: { webSearch: true, memory: true, codeMode: false, browser: false, askUser: true } },
+    { name: "Finance", title: "Financial analysis", description: "Builds transparent estimates from supplied financial inputs.", instructions: "Show formulas, inputs and assumptions. Do not invent company figures or present estimates as verified results.", emoji: "$", color: "#268c70", capabilities: ["financial analysis", "budgeting", "forecasting"], tools: { webSearch: false, memory: true, codeMode: true, browser: false, askUser: true } },
+    { name: "Engineer", title: "Software development", description: "Reviews code and proposes implementation changes.", instructions: "Inspect the available code before making claims. Explain changes and their verification. Ask before any external or destructive action.", emoji: "⌘", color: "#7856b5", capabilities: ["software development", "code review", "testing"], tools: { webSearch: true, memory: true, codeMode: true, browser: false, askUser: true } },
+    { name: "Verifier", title: "Quality assurance", description: "Checks outputs against evidence, requirements and edge cases.", instructions: "Check claims against the supplied evidence. Identify missing evidence and concrete failure cases. Do not mark unrun work as verified.", emoji: "✓", color: "#c54f54", capabilities: ["quality assurance", "verification", "fact checking"], tools: { webSearch: true, memory: true, codeMode: false, browser: false, askUser: true } },
+  ];
+  const existing = new Set((await store.listBots()).map((bot) => bot.name.toLowerCase()));
+  for (const agent of defaults) {
+    if (existing.has(agent.name.toLowerCase())) continue;
+    await createBot({ ...agent, model: DEFAULT_MODEL, approval: "ask", pinned: false });
+    existing.add(agent.name.toLowerCase());
+  }
 }
 
 // ── bots ────────────────────────────────────────────────────────────────
@@ -116,6 +139,8 @@ function validateBot(input: Partial<BotInput>) {
   if (input.name !== undefined && !input.name.trim()) throw new InputError("A bot needs a name.");
   if (input.name && input.name.length > 40) throw new InputError("Keep the name under 40 characters.");
   if (input.instructions && input.instructions.length > 8000) throw new InputError("Instructions are limited to 8,000 characters.");
+  if (input.capabilities && (input.capabilities.length > 20 || input.capabilities.some((capability) => !capability.trim() || capability.length > 80))) throw new InputError("Capabilities must be 1 to 80 characters each, with at most 20 entries.");
+  if (input.expectedOutputFormat && input.expectedOutputFormat.length > 1000) throw new InputError("Expected output instructions are limited to 1,000 characters.");
 }
 
 export async function createBot(input: BotInput): Promise<Bot> {
@@ -125,6 +150,8 @@ export async function createBot(input: BotInput): Promise<Bot> {
     id: randomUUID().slice(0, 8),
     name: input.name.trim(),
     connections: input.connections ?? [],
+    capabilities: input.capabilities?.map((capability) => capability.trim()) ?? [input.title.trim().toLowerCase()].filter(Boolean),
+    expectedOutputFormat: input.expectedOutputFormat?.trim() || "Answer with a concise result and state important uncertainty.",
     handle: await uniqueHandle(input.handle || input.name),
     createdAt: new Date().toISOString(),
   };

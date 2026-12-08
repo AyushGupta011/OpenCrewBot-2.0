@@ -38,7 +38,7 @@ _Ask, search, answer, remember. Scout searches the web with Tavily, answers with
 
 OpenCrewBot treats AI as a messaging app. Every contact in the sidebar is a bot with its own persona, its own open-source model, its own tools and its own memory. Talk to one bot directly, or put several in a room and let them split the work.
 
-**A starting point, not a hosted product.** You run the app and bring your own keys. It's early: the [Features](#features) section says what's included and what has been verified so far.
+**A starting point, not a hosted product.** You run the app and bring your own keys. It's early: the [Features](#features) section says what's included and what has been verified so far. Current implementation boundaries and verification are in [the feature audit](docs/FEATURE_AUDIT.md), [live/mock status](docs/LIVE_VS_MOCK.md), [architecture](docs/ARCHITECTURE.md), and [known limitations](docs/KNOWN_LIMITATIONS.md).
 
 ### Bots
 

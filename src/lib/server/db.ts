@@ -8,7 +8,7 @@ import type { PlanRecord, TaskRecord } from "./task-engine-core";
 import type { PlanStatus, TaskStatus } from "@/lib/shared/types";
 
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 const LEGACY_SCHEMA_VERSION = 2;
 
 async function open(): Promise<Client> {
@@ -133,6 +133,13 @@ async function open(): Promise<Client> {
       "write",
     );
   }
+  if (version < 5) {
+    await client.batch([
+      "ALTER TABLE tasks ADD COLUMN required_capabilities TEXT NOT NULL DEFAULT '[]'",
+      "ALTER TABLE tasks ADD COLUMN expected_output TEXT NOT NULL DEFAULT ''",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (5, datetime('now'))",
+    ], "write");
+  }
   return client;
 }
 
@@ -159,7 +166,7 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 }
 
 function normalizeBot(raw: Bot): Bot {
-  return { ...raw, connections: raw.connections ?? [] };
+  return { ...raw, connections: raw.connections ?? [], capabilities: raw.capabilities ?? [raw.title.toLowerCase()].filter(Boolean), expectedOutputFormat: raw.expectedOutputFormat ?? "Answer with a concise result and state important uncertainty." };
 }
 
 export async function listBots(): Promise<Bot[]> {
@@ -285,6 +292,8 @@ function mapTask(row: Row): TaskRecord {
     planId: String(row.plan_id),
     assignedAgent: String(row.assigned_agent),
     description: String(row.description),
+    requiredCapabilities: JSON.parse(String(row.required_capabilities || "[]")) as string[],
+    expectedOutput: String(row.expected_output || ""),
     dependencies: JSON.parse(String(row.dependencies || "[]")) as string[],
     status: String(row.status) as TaskStatus,
     approvalRequired: Number(row.approval_required) === 1,
@@ -334,10 +343,10 @@ export async function createPlanWithTasks(plan: PlanRecord, tasks: TaskRecord[])
     });
     for (const task of tasks) {
       await tx.execute({
-        sql: `INSERT INTO tasks (id, plan_id, assigned_agent, description, dependencies, status, approval_required,
+        sql: `INSERT INTO tasks (id, plan_id, assigned_agent, description, required_capabilities, expected_output, dependencies, status, approval_required,
               started_at, completed_at, output, error, retry_count, timeout_ms, retry_after, created_at, updated_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [task.id, task.planId, task.assignedAgent, task.description, JSON.stringify(task.dependencies), task.status, Number(task.approvalRequired), task.startedAt, task.completedAt, task.output, task.error, task.retryCount, task.timeoutMs, task.retryAfter, task.createdAt, task.updatedAt],
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        args: [task.id, task.planId, task.assignedAgent, task.description, JSON.stringify(task.requiredCapabilities), task.expectedOutput, JSON.stringify(task.dependencies), task.status, Number(task.approvalRequired), task.startedAt, task.completedAt, task.output, task.error, task.retryCount, task.timeoutMs, task.retryAfter, task.createdAt, task.updatedAt],
       });
       await tx.execute({
         sql: "INSERT INTO task_events (id, task_id, plan_id, event_type, from_status, to_status, details, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -389,6 +398,8 @@ export async function getTask(id: string): Promise<TaskRecord | null> {
 const TASK_COLUMNS: Partial<Record<keyof TaskRecord, string>> = {
   assignedAgent: "assigned_agent",
   description: "description",
+  requiredCapabilities: "required_capabilities",
+  expectedOutput: "expected_output",
   dependencies: "dependencies",
   status: "status",
   approvalRequired: "approval_required",
@@ -403,7 +414,7 @@ const TASK_COLUMNS: Partial<Record<keyof TaskRecord, string>> = {
 };
 
 function taskValue(key: keyof TaskRecord, value: unknown): string | number | null {
-  if (key === "dependencies") return JSON.stringify(value);
+  if (key === "dependencies" || key === "requiredCapabilities") return JSON.stringify(value);
   if (key === "approvalRequired") return value ? 1 : 0;
   if (value === null || value === undefined) return null;
   if (typeof value === "string" || typeof value === "number") return value;

@@ -22,7 +22,9 @@ export interface Bot {
   handle: string;
   title: string;
   description: string;
+  capabilities: string[];
   instructions: string;
+  expectedOutputFormat: string;
   emoji: string;
   color: string;
   model: string;
@@ -34,7 +36,7 @@ export interface Bot {
   createdAt: string;
 }
 
-export type BotInput = Omit<Bot, "id" | "createdAt" | "handle" | "connections"> & { handle?: string; connections?: string[] };
+export type BotInput = Omit<Bot, "id" | "createdAt" | "handle" | "connections" | "capabilities" | "expectedOutputFormat"> & { handle?: string; connections?: string[]; capabilities?: string[]; expectedOutputFormat?: string };
 
 export type RoomResponder = "auto" | "lead" | "everyone";
 
@@ -70,6 +72,8 @@ export interface ExecutionTask {
   planId: string;
   assignedAgent: string;
   description: string;
+  requiredCapabilities: string[];
+  expectedOutput: string;
   dependencies: string[];
   status: TaskStatus;
   approvalRequired: boolean;

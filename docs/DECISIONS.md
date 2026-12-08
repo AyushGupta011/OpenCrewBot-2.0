@@ -18,13 +18,21 @@ The existing bus and sessions are process-local. The engine and scheduler are on
 
 Mastra workflows remain a viable future replacement if OpenCrewBot moves agent execution behind a durable, cross-process runtime and maps workflow snapshots to the product's task history without split ownership.
 
+## Phase 2 planner and agent factory
+
+Use the application's planner interface and task tables for now rather than creating a second authoritative Mastra workflow state. The planner generates a structured task graph, then application code validates unique ids, capabilities, assigned agents, dependency references and cycles before any plan is run. It retries once with validation errors and then returns a visible failure. This keeps product constraints testable with a deterministic injected planner and avoids a workflow store owning a second copy of plan state. The configured model is used for live generation; missing credentials select a clearly labelled mock path.
+
+Agent creation follows the same pattern: structured output is validated in code, reviewed by the user, then saved to the existing persisted agent registry. Seed roles are data in that registry, not code-only agent types. A new agent can be used immediately through the existing runtime. The current mock factory generates a template and is not evidence of live model generation.
+
+Task completion currently assembles successful outputs deterministically under task headings. A model-generated synthesis call is deferred because it needs explicit provenance and must not invent findings beyond task output. Mid-run replanning is also unfinished; the current UI previews a plan before starting it.
+
 ## Test runner
 
 Use Node.js's built-in `node:test` runner. It is part of the installed Node.js runtime (v22.14.0), so it adds no package dependency. Node.js is distributed under the MIT license; the runner can exercise the isolated TypeScript scheduler module with Node's TypeScript type stripping. The package script is `node --experimental-strip-types --test`.
 
 ## Versioned SQLite migrations
 
-Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows, then records the migration version. A test starts from a legacy version 3 database and checks preservation of existing rows, foreign keys and new status support.
+Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows. Migration 5 adds task capability and expected-output columns with safe defaults. The disposable legacy database test checks preservation of existing rows, foreign keys, task history and the new columns.
 
 ## Sources checked
 

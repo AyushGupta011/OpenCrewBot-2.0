@@ -7,6 +7,7 @@ import { useApp } from "./OpenCrewBotApp";
 import { Button, Drawer, Field, inputClass } from "./ui";
 
 type PlanDetails = { plan: ExecutionPlan; tasks: ExecutionTask[]; events: TaskEvent[] };
+type DraftTask = { id: string; description: string; requiredCapabilities: string[]; assignedAgent: string; dependencies: string[]; approvalRequired: boolean; expectedOutput: string };
 const ACTIVE = new Set(["pending", "ready", "running", "awaiting_approval"]);
 
 function prettyStatus(status: string) {
@@ -28,6 +29,9 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
   const [details, setDetails] = useState<PlanDetails | null>(null);
   const [instruction, setInstruction] = useState("");
   const [taskLines, setTaskLines] = useState("");
+  const [draftTasks, setDraftTasks] = useState<DraftTask[] | null>(null);
+  const [draftIsMock, setDraftIsMock] = useState(false);
+  const [planning, setPlanning] = useState(false);
   const [agentId, setAgentId] = useState(state.bots[0]?.id ?? "");
   const [approvalRequired, setApprovalRequired] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -61,7 +65,7 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     const lines = taskLines.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    if (!instruction.trim() || !lines.length || !selectedAgentId) {
+    if (!instruction.trim() || (!draftTasks?.length && !lines.length) || !selectedAgentId) {
       toast("Add an instruction, at least one task and an agent.");
       return;
     }
@@ -69,16 +73,21 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
     try {
       const result = await api.createPlan({
         instruction: instruction.trim(),
-        tasks: lines.map((description, index) => ({
-          key: "task-" + (index + 1),
-          assignedAgent: selectedAgentId,
-          description,
-          dependencies: [],
-          approvalRequired,
+        tasks: draftTasks?.length ? draftTasks.map((draft) => ({
+          key: draft.id,
+          assignedAgent: draft.assignedAgent,
+          description: draft.description,
+          requiredCapabilities: draft.requiredCapabilities,
+          expectedOutput: draft.expectedOutput,
+          dependencies: draft.dependencies,
+          approvalRequired: draft.approvalRequired || approvalRequired,
+        })) : lines.map((description, index) => ({
+          key: "task-" + (index + 1), assignedAgent: selectedAgentId, description, dependencies: [], approvalRequired,
         })),
       });
       setInstruction("");
       setTaskLines("");
+      setDraftTasks(null);
       setSelectedId(result.plan.id);
       toast("Plan created. Tasks are ready to run.");
       await refresh();
@@ -86,6 +95,21 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
       toast(error instanceof Error ? error.message : "Couldn't create the plan.");
     } finally {
       setCreating(false);
+    }
+  };
+
+  const draft = async () => {
+    if (!instruction.trim()) { toast("Add an instruction before asking the planner."); return; }
+    setPlanning(true);
+    try {
+      const result = await api.draftPlan(instruction.trim());
+      setDraftTasks(result.plan.tasks);
+      setDraftIsMock(result.mock);
+      setTaskLines("");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Couldn't draft a plan.");
+    } finally {
+      setPlanning(false);
     }
   };
 
@@ -115,10 +139,10 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
       <form onSubmit={create} className="mt-5 space-y-3 rounded-2xl bg-raised p-4">
         <h3 className="text-[14px] font-medium">Create a plan</h3>
         <Field label="Plan instruction">
-          <textarea className={inputClass + " min-h-20 resize-y"} value={instruction} onChange={(event) => setInstruction(event.target.value)} placeholder="What should this plan accomplish?" />
+          <textarea className={inputClass + " min-h-20 resize-y"} value={instruction} onChange={(event) => { setInstruction(event.target.value); setDraftTasks(null); }} placeholder="What should this plan accomplish?" />
         </Field>
-        <Field label="Tasks, one per line" hint="These tasks run independently. API clients can provide dependency links.">
-          <textarea className={inputClass + " min-h-24 resize-y"} value={taskLines} onChange={(event) => setTaskLines(event.target.value)} placeholder="Research the question\nSummarize the findings" />
+        <Field label="Tasks, one per line" hint="Enter tasks yourself or draft a dependency-aware plan with the Chief of Staff.">
+          <textarea className={inputClass + " min-h-24 resize-y"} value={taskLines} onChange={(event) => { setTaskLines(event.target.value); setDraftTasks(null); }} placeholder="Research the question\nSummarize the findings" />
         </Field>
         <Field label="Assigned agent">
           <select className={inputClass} value={selectedAgentId} onChange={(event) => setAgentId(event.target.value)}>
@@ -129,10 +153,23 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
           <input type="checkbox" checked={approvalRequired} onChange={(event) => setApprovalRequired(event.target.checked)} />
           Require approval before each task starts
         </label>
-        <div className="flex justify-end">
-          <Button type="submit" variant="primary" disabled={creating || !state.bots.length}>{creating ? "Creating…" : "Create and run"}</Button>
+        <div className="flex justify-between gap-2">
+          <Button type="button" variant="secondary" disabled={planning || creating || !state.bots.length} onClick={() => void draft()}>{planning ? "Planning…" : "Draft with Chief of Staff"}</Button>
+          <Button type="submit" variant="primary" disabled={creating || !state.bots.length}>{creating ? "Creating…" : draftTasks?.length ? "Approve plan and run" : "Create and run"}</Button>
         </div>
       </form>
+
+      {draftTasks && <section className="mt-4 rounded-2xl border border-line bg-raised p-4">
+        <h3 className="text-[13px] font-semibold">Plan preview</h3>
+        {draftIsMock && <p className="mt-2 rounded-lg bg-warn/10 px-3 py-2 text-[12px] text-warn">MOCK planner: the local fallback made a single task from your instruction. It did not perform planning with a live model.</p>}
+        <ol className="mt-3 space-y-2">
+          {draftTasks.map((task, index) => <li key={task.id} className="rounded-xl bg-raised-2 p-3 text-[12px]">
+            <p className="font-medium">{index + 1}. {task.description}</p>
+            <p className="mt-1 text-mute">Assigned: {state.bots.find((bot) => bot.id === task.assignedAgent)?.name ?? task.assignedAgent}{task.dependencies.length ? ` · Depends on ${task.dependencies.join(", ")}` : " · No dependencies"}</p>
+            <p className="mt-1 text-faint">Expected output: {task.expectedOutput}</p>
+          </li>)}
+        </ol>
+      </section>}
 
       <section className="mt-6">
         <h3 className="mb-2 text-[12.5px] font-medium text-mute">Plans</h3>

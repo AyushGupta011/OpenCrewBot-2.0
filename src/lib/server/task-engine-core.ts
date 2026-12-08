@@ -3,6 +3,12 @@ import type { ExecutionPlan, ExecutionTask, PlanStatus, TaskStatus } from "../sh
 export type TaskRecord = ExecutionTask;
 export type PlanRecord = ExecutionPlan;
 
+export function synthesizePlanOutput(tasks: Pick<TaskRecord, "description" | "output" | "status">[]): string | null {
+  const completed = tasks.filter((task) => task.status === "succeeded" && task.output?.trim());
+  if (!completed.length) return null;
+  return completed.map((task) => `## ${task.description}\n${task.output!.trim()}`).join("\n\n");
+}
+
 export interface TaskStore {
   listRunningPlans(): Promise<PlanRecord[]>;
   listTasks(planId: string): Promise<TaskRecord[]>;
@@ -368,12 +374,9 @@ export class TaskScheduler {
       : tasks.every((task) => task.status === "succeeded")
         ? "succeeded"
         : "cancelled";
-    const summary = tasks
-      .filter((task) => task.output)
-      .map((task) => "## " + task.description + "\n" + task.output)
-      .join("\n\n");
+    const summary = synthesizePlanOutput(tasks);
     await this.store.changePlan(planId, ["running"], status, {
-      output: summary || null,
+      output: summary,
       error: status === "failed" ? tasks.find((task) => task.error)?.error ?? "One or more tasks failed." : null,
       updatedAt: new Date(this.now()).toISOString(),
     });
