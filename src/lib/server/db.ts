@@ -8,7 +8,7 @@ import type { PlanRecord, TaskRecord } from "./task-engine-core";
 import type { PlanStatus, TaskStatus } from "@/lib/shared/types";
 
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 const LEGACY_SCHEMA_VERSION = 2;
 
 async function open(): Promise<Client> {
@@ -82,6 +82,53 @@ async function open(): Promise<Client> {
         "CREATE INDEX IF NOT EXISTS task_events_by_task ON task_events (task_id, created_at)",
         "CREATE INDEX IF NOT EXISTS task_events_by_plan ON task_events (plan_id, created_at)",
         "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (3, datetime('now'))",
+      ],
+      "write",
+    );
+  }
+  if (version < 4) {
+    await client.batch(
+      [
+        "CREATE TEMP TABLE task_events_backup AS SELECT * FROM task_events",
+        `CREATE TABLE tasks_v4 (
+          id TEXT PRIMARY KEY,
+          plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+          assigned_agent TEXT NOT NULL,
+          description TEXT NOT NULL,
+          dependencies TEXT NOT NULL DEFAULT '[]',
+          status TEXT NOT NULL CHECK (status IN ('pending','ready','running','awaiting_approval','succeeded','failed','cancelled','timed_out','interrupted')),
+          approval_required INTEGER NOT NULL DEFAULT 0,
+          started_at TEXT,
+          completed_at TEXT,
+          output TEXT,
+          error TEXT,
+          retry_count INTEGER NOT NULL DEFAULT 0,
+          timeout_ms INTEGER NOT NULL DEFAULT 300000,
+          retry_after TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        )`,
+        `INSERT INTO tasks_v4 SELECT id, plan_id, assigned_agent, description, dependencies, status, approval_required, started_at, completed_at, output, error, retry_count, timeout_ms, retry_after, created_at, updated_at FROM tasks`,
+        "DROP TABLE task_events",
+        "DROP TABLE tasks",
+        "ALTER TABLE tasks_v4 RENAME TO tasks",
+        `CREATE TABLE task_events (
+          id TEXT PRIMARY KEY,
+          task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+          event_type TEXT NOT NULL,
+          from_status TEXT,
+          to_status TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '{}',
+          created_at TEXT NOT NULL
+        )`,
+        "INSERT INTO task_events SELECT id, task_id, plan_id, event_type, from_status, to_status, details, created_at FROM task_events_backup",
+        "DROP TABLE task_events_backup",
+        "CREATE INDEX IF NOT EXISTS tasks_by_plan ON tasks (plan_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS tasks_by_status ON tasks (status, retry_after)",
+        "CREATE INDEX IF NOT EXISTS task_events_by_task ON task_events (task_id, created_at)",
+        "CREATE INDEX IF NOT EXISTS task_events_by_plan ON task_events (plan_id, created_at)",
+        "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (4, datetime('now'))",
       ],
       "write",
     );

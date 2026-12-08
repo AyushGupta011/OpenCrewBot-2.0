@@ -1,0 +1,20 @@
+Phase 1 restart recovery evidence
+Date: 2026-12-08 (client local time)
+
+Procedure:
+1. Started the existing Next.js dev server on 127.0.0.1:3000 with OPENCREWBOT_TASK_TEST_DELAY_MS=30000. The delay is development-only and capped at 60000 ms.
+2. Created plan "Deterministic restart recovery check" with the task "Prepare a one sentence summary of the app.".
+3. Queried the task and observed status=running.
+4. Killed the server process tree while the task was still running. The listener stopped.
+5. Restarted the server without the test delay and queried the same plan.
+
+Observed API state after restart:
+plan.status=failed
+task.status=interrupted
+task.error=Interrupted by a server restart. Retry explicitly; this task was not replayed because a tool side effect may already have happened.
+events=task_created, dependencies_satisfied, task_started, task_interrupted
+
+Observed dashboard state:
+Plan "Deterministic restart recovery check" showed FAILED. Its task showed interrupted with the restart reason. The plan history showed task interrupted after task started. The dashboard exposed "Retry" for the task and "Resume plan" for the plan. No output was produced and no task replay occurred until an explicit action.
+
+A prior attempt to kill after an ordinary short task raced task completion and was not counted as recovery evidence. Only the deterministic delayed run above is the successful proof.

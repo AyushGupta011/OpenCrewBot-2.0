@@ -28,6 +28,7 @@ interface AppContext {
   state: AppState;
   dispatch: Dispatch<Action>;
   open: (id: ConversationId | null) => void;
+  retryTranscript: (id: ConversationId) => Promise<void>;
   refresh: () => Promise<void>;
   setPanel: (panel: Panel) => void;
   inspector: InspectorState;
@@ -108,7 +109,9 @@ export function OpenCrewBotApp() {
         const { messages, running } = await api.messages(id);
         dispatch({ type: "transcript", id, messages, running });
       } catch (error) {
-        toast(error instanceof Error ? error.message : "Couldn't load messages.");
+        const message = error instanceof Error ? error.message : "Couldn't load messages.";
+        dispatch({ type: "transcript-error", id, error: message });
+        toast(message);
       }
     },
     [toast],
@@ -190,8 +193,8 @@ export function OpenCrewBotApp() {
   }, [state.active, activeUnreadMarker]);
 
   const value = useMemo(
-    () => ({ state, dispatch, open, refresh, setPanel, inspector, setInspector, sidebarOpen, setSidebarOpen, toast }),
-    [state, open, refresh, inspector, setInspector, sidebarOpen, setSidebarOpen, toast],
+    () => ({ state, dispatch, open, refresh, retryTranscript: loadTranscript, setPanel, inspector, setInspector, sidebarOpen, setSidebarOpen, toast }),
+    [state, open, refresh, loadTranscript, inspector, setInspector, sidebarOpen, setSidebarOpen, toast],
   );
   const showInspector = inspector.open && Boolean(state.active);
 

@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --test tests/task-engine.test.mjs"
+    "test": "node --experimental-strip-types --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs"
   },
   "dependencies": {
     "@composio/core": "^0.23.0",

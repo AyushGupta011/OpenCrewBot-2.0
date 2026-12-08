@@ -63,16 +63,31 @@ async function executeAgentTask(task: TaskRecord, upstream: Record<string, strin
     .join("\n\n");
   const prompt = [
     "Complete this assigned task for a larger plan.",
-    plan ? "Plan instruction: " + plan.instruction : "",
-    "Task: " + task.description,
-    dependencies ? "Completed dependency outputs:\n" + dependencies : "",
     "Return the task result clearly. Do not claim tools or research ran unless they did.",
+    plan ? "Plan instruction: " + plan.instruction : "",
+    dependencies ? "Completed dependency outputs:\n" + dependencies : "",
+    "Task: " + task.description,
   ].filter(Boolean).join("\n\n");
   const conversationId = taskConversationId(task.id);
   const stop = () => void stopConversation(conversationId);
   signal.addEventListener("abort", stop, { once: true });
   try {
     if (signal.aborted) throw new InputError("Task was cancelled before the agent started.");
+    const testDelayMs = Number(process.env.OPENCREWBOT_TASK_TEST_DELAY_MS || 0);
+    if (process.env.NODE_ENV === "development" && Number.isFinite(testDelayMs) && testDelayMs > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => {
+          signal.removeEventListener("abort", abort);
+          resolve();
+        }, Math.min(testDelayMs, 60_000));
+        const abort = () => {
+          clearTimeout(timer);
+          reject(new InputError("Task was cancelled during its development test delay."));
+        };
+        signal.addEventListener("abort", abort, { once: true });
+        if (signal.aborted) abort();
+      });
+    }
     const message: ChatMessage | null = await runTurn({ bot, conversationId, content: prompt });
     if (!message) throw new InputError("Task was cancelled before its agent turn started.");
     if (message.status !== "done") throw new InputError(message.error || "Agent turn ended with status " + message.status + ".");
@@ -198,6 +213,10 @@ export async function cancelTask(taskId: string) {
 
 export async function retryTask(taskId: string) {
   return singleton().scheduler.retryTask(taskId);
+}
+
+export async function resumePlan(planId: string) {
+  return singleton().scheduler.resumePlan(planId);
 }
 
 export async function approveTask(taskId: string, approve: boolean) {

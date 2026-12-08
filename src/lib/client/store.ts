@@ -2,6 +2,7 @@
 // the live SSE events into what the UI renders.
 import type { AppStatus, Bot, ChatMessage, ConversationId, ConversationSummary, ModelOption, Room, ServerEvent } from "@/lib/shared/types";
 import { messagePreview } from "./format";
+import { applyTranscriptLoad } from "./transcript-load-state";
 
 export interface AppState {
   loaded: boolean;
@@ -12,6 +13,7 @@ export interface AppState {
   summaries: Record<ConversationId, ConversationSummary>;
   /** Transcripts loaded so far, keyed by conversation. */
   transcripts: Record<ConversationId, ChatMessage[]>;
+  transcriptErrors: Record<ConversationId, string>;
   active: ConversationId | null;
   /** Bumped when a bot's MEMORY.md changes, so an open memory editor can refresh. */
   memoryVersion: Record<string, number>;
@@ -32,6 +34,7 @@ export const initialState: AppState = {
   models: [],
   summaries: {},
   transcripts: {},
+  transcriptErrors: {},
   active: null,
   memoryVersion: {},
   counted: {},
@@ -53,6 +56,7 @@ export type Action =
   | { type: "open"; id: ConversationId | null }
   | { type: "models"; models: ModelOption[] }
   | { type: "transcript"; id: ConversationId; messages: ChatMessage[]; running: string[] }
+  | { type: "transcript-error"; id: ConversationId; error: string }
   | { type: "cleared"; id: ConversationId }
   | { type: "event"; event: ServerEvent };
 
@@ -110,10 +114,12 @@ export function reducer(state: AppState, action: Action): AppState {
       const prev = state.summaries[action.id] ?? { id: action.id, running: [], unread: 0 };
       return {
         ...state,
-        transcripts: { ...state.transcripts, [action.id]: action.messages },
+        ...applyTranscriptLoad(state, action.id, { messages: action.messages }),
         summaries: { ...state.summaries, [action.id]: { ...prev, running: action.running } },
       };
     }
+    case "transcript-error":
+      return { ...state, ...applyTranscriptLoad(state, action.id, { error: action.error }) };
     case "cleared": {
       const prev = state.summaries[action.id];
       return {

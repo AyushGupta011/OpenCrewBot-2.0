@@ -52,7 +52,7 @@ export interface Room {
 
 export type RoomInput = Omit<Room, "id" | "createdAt">;
 
-export type TaskStatus = "pending" | "ready" | "running" | "awaiting_approval" | "succeeded" | "failed" | "cancelled" | "timed_out";
+export type TaskStatus = "pending" | "ready" | "running" | "awaiting_approval" | "succeeded" | "failed" | "cancelled" | "timed_out" | "interrupted";
 export type PlanStatus = "running" | "succeeded" | "failed" | "cancelled";
 
 export interface ExecutionPlan {

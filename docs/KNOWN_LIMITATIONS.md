@@ -1,0 +1,15 @@
+# Known limitations
+
+## Next.js security status
+
+This checkout uses Next.js 16.4.0. The upstream October 14, 2026 security update says 16.4.1 is patched. This work did not upgrade Next.js because the task explicitly says not to. The app sets `cacheComponents: true`; the code scan found no `use cache` function or Server Action. The advisories still warrant a patched upgrade before exposing the app beyond loopback. Binding to `127.0.0.1` limits remote network access but does not block local processes or all browser-origin requests. See `docs/DECISIONS.md` for the specific advisories and sources.
+
+## Execution engine
+
+The engine and scheduler use the existing same-process event bus and AgentController sessions. They are single-process services, not horizontally scalable workers. After a process restart, a task found in `running` becomes `interrupted`. It is not automatically replayed because an external side effect may have occurred before its result was persisted. Retry and Resume are explicit user actions; they can repeat a side effect.
+
+The restart path was exercised with a development-only `OPENCREWBOT_TASK_TEST_DELAY_MS` delay, capped at 60 seconds and inactive outside development. It exists to make the process-kill recovery check reproducible; it is not a production scheduling feature.
+
+## Later requested phases
+
+The Chief of Staff planner, dynamic agent factory, central policy gate, durable approval centre, credential encryption, scoped/provenance memory, skill loader, spreadsheet analysis, four-room collaboration, three verified live integrations, multi-provider routing, persistent scheduler, seven business demonstrations, and unrelated-business evaluation drill have not been completed or evidenced in this work. `docs/PROGRESS.md` marks each minimum as met or not met. The configured providers remain mock unless their real credentials are supplied and verified.

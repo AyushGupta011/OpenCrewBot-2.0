@@ -158,7 +158,10 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
               <p className="mt-1 text-[12.5px] leading-relaxed text-mute">{activePlan.instruction}</p>
               <p className="mt-1 text-[11.5px] text-faint">{prettyStatus(activePlan.status)} · Updated {new Date(activePlan.updatedAt).toLocaleTimeString()}</p>
             </div>
-            {activePlan.status === "running" && <Button size="sm" variant="danger" disabled={busy === "plan"} onClick={() => void act("plan", () => api.cancelPlan(activePlan.id))}>Cancel plan</Button>}
+            <div className="flex gap-1.5">
+              {activePlan.status === "running" && <Button size="sm" variant="danger" disabled={busy === "plan"} onClick={() => void act("plan", () => api.cancelPlan(activePlan.id))}>Cancel plan</Button>}
+              {details?.tasks.some((task) => task.status === "interrupted") && <Button size="sm" variant="primary" disabled={busy === "plan"} onClick={() => void act("plan", () => api.resumePlan(activePlan.id))}>Resume plan</Button>}
+            </div>
           </div>
           {activePlan.error && <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{activePlan.error}</p>}
           {activePlan.output && <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-raised p-3 text-[12px] leading-relaxed">{activePlan.output}</pre>}
@@ -179,7 +182,7 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
                     <div className="flex shrink-0 flex-wrap justify-end gap-1.5">
                       {task.status === "awaiting_approval" && <><Button size="sm" variant="primary" disabled={taskBusy} onClick={() => void act(task.id, () => api.approveTask(activePlan.id, task.id, true))}>Approve</Button><Button size="sm" variant="danger" disabled={taskBusy} onClick={() => void act(task.id, () => api.approveTask(activePlan.id, task.id, false))}>Reject</Button></>}
                       {ACTIVE.has(task.status) && task.status !== "awaiting_approval" && <Button size="sm" variant="danger" disabled={taskBusy} onClick={() => void act(task.id, () => api.cancelTask(activePlan.id, task.id))}>Cancel</Button>}
-                      {["failed", "timed_out", "cancelled"].includes(task.status) && <Button size="sm" disabled={taskBusy} onClick={() => void act(task.id, () => api.retryTask(activePlan.id, task.id))}>Retry</Button>}
+                      {["failed", "timed_out", "cancelled", "interrupted"].includes(task.status) && <Button size="sm" disabled={taskBusy} onClick={() => void act(task.id, () => api.retryTask(activePlan.id, task.id))}>Retry</Button>}
                     </div>
                   </div>
                   {task.dependencies.length > 0 && <p className="mt-2 text-[11.5px] text-faint">Depends on: {task.dependencies.map((id) => taskNames.get(id) ?? id).join(", ")}</p>}

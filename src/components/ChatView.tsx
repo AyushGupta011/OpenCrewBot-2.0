@@ -343,7 +343,7 @@ function shouldShowAuthor(messages: ChatMessage[], i: number, isRoom: boolean): 
 }
 
 export function ChatView() {
-  const { state, sidebarOpen, setSidebarOpen } = useApp();
+  const { state, sidebarOpen, setSidebarOpen, retryTranscript } = useApp();
   const [prefill, setPrefill] = useState<{ conversationId: string; text: string; n: number } | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const pinnedToBottom = useRef(true);
@@ -392,7 +392,14 @@ export function ChatView() {
         className="min-h-0 flex-1 overflow-y-auto"
       >
         {messages === undefined ? (
-          <p className="px-6 pt-24 text-center text-sm text-mute">Loading messages…</p>
+          state.transcriptErrors[id] ? (
+            <div className="px-6 pt-24 text-center text-sm text-mute">
+              <p>Couldn&apos;t load messages. {state.transcriptErrors[id]}</p>
+              <button className="mt-3 rounded-full bg-raised px-4 py-2 text-ink ring-1 ring-line hover:bg-raised-2" onClick={() => void retryTranscript(id)}>Retry</button>
+            </div>
+          ) : (
+            <p className="px-6 pt-24 text-center text-sm text-mute">Loading messages…</p>
+          )
         ) : messages.length === 0 ? (
           <EmptyState bot={bot} room={room} members={members} onPick={(text) => setPrefill((p) => ({ conversationId: id, text, n: (p?.n ?? 0) + 1 }))} />
         ) : (

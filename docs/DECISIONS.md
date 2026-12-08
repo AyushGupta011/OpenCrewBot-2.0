@@ -1,5 +1,9 @@
 # Decisions
 
+## Scout chat transcript loading
+
+The running app's bootstrap and Scout messages endpoints returned HTTP 200, with the existing database returning two transcript messages. I could not reproduce a persistent database or route failure during this check. The client did have a failure mode that matched the reported symptom: `loadTranscript()` only dispatched on success and left the transcript `undefined` after a failed request, so the chat rendered `Loading messages…` forever while the toast disappeared. The client now stores the per-conversation error and shows a Retry action; a successful retry clears the error. The error-state transition has a regression test.
+
 ## Phase 1 task runner
 
 Installed versions inspected: `@mastra/core` 1.76.0 and `@mastra/libsql` 1.26.0.
@@ -10,7 +14,7 @@ Mastra also includes agent model fallback configuration and `ModelSelectionProce
 
 I will implement the Phase 1 task runner against OpenCrewBot's SQLite database. The assignment requires application-owned `plans`, `tasks` and append-only `task_events` records, explicit task statuses including `timed_out` and `awaiting_approval`, a configurable global concurrency cap, task-level cancellation/retry, and a restart rule that can be proved from those records. A Mastra workflow run would introduce a second authoritative execution state next to those tables and would still need an adapter to the app's AgentController sessions, local event bus and SSE message stream.
 
-The existing bus and sessions are process-local. The engine and scheduler will be one idempotently started `globalThis` singleton in the existing Next.js server process. A separate worker cannot control the current sessions or publish to the current event listeners. SQLite rows will be the durable task history; on process boot, tasks left `running` will be marked failed with an interruption event rather than automatically replayed. That rule avoids repeating a tool side effect whose completion may not have been recorded.
+The existing bus and sessions are process-local. The engine and scheduler are one idempotently started `globalThis` singleton in the existing Next.js server process. A separate worker cannot control the current sessions or publish to the current event listeners. SQLite rows are the durable task history; on process boot, tasks left `running` become `interrupted` with an interruption event rather than being automatically replayed. The dashboard offers explicit Retry and Resume actions. This avoids automatic repetition of a tool side effect whose completion may not have been recorded.
 
 Mastra workflows remain a viable future replacement if OpenCrewBot moves agent execution behind a durable, cross-process runtime and maps workflow snapshots to the product's task history without split ownership.
 
@@ -20,7 +24,7 @@ Use Node.js's built-in `node:test` runner. It is part of the installed Node.js r
 
 ## Versioned SQLite migrations
 
-Preserve the existing tables and data by keeping the current base-schema creation idempotent. Add a migration ledger and one numbered migration for the plans/tasks/task_events tables. The migration records the pre-existing schema as the legacy baseline, applies new tables only when their migration version is absent, and uses idempotent DDL so an interrupted migration can safely be retried.
+Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows, then records the migration version. A test starts from a legacy version 3 database and checks preservation of existing rows, foreign keys and new status support.
 
 ## Sources checked
 
@@ -29,3 +33,11 @@ Preserve the existing tables and data by keeping the current base-schema creatio
 - [Mastra storage](https://mastra.ai/docs/storage)
 - [Mastra ModelSelectionProcessor](https://mastra.ai/reference/processors/model-selection-processor)
 - Installed package declarations and exports under `node_modules/@mastra/core/dist/workflows` and `node_modules/@mastra/libsql/dist/storage/domains/workflows`.
+
+## Next.js security advisory (checked 2026-12-08)
+
+The installed Next.js version is 16.4.0. The October 14, 2026 upstream update lists 16.4.1 as the patched 16.4 release. It describes a critical App Router and Cache Components remote code execution issue involving `use cache` functions that return multiple typed arrays, an SVG image-optimization remote code execution issue on glibc-based Linux, and a high-severity App Router denial of service when the app has at least one Server Action. The app enables Cache Components in `next.config.ts`, but a source scan found no `use cache` functions or Server Actions. That means the function-specific RCE and Server Action DoS triggers were not found here; it does not make the installed release current or remove the vendor's upgrade recommendation. The SVG issue depends on deployment platform and SVG image optimization use.
+
+The development server binds to 127.0.0.1, which reduces exposure to remote hosts. Loopback is still reachable by local processes and browser-origin requests, so loopback-only is not a substitute for patching. The requested constraint is to not upgrade Next.js during this work. Record the affected-version exposure in `docs/KNOWN_LIMITATIONS.md` and schedule a patched upgrade before any non-local deployment.
+
+Sources: [Next.js security update](https://nextjs.org/blog/nextjs-security-update-october-14-2026), [GHSA-673q-mjm6-r5xr](https://github.com/vercel/next.js/security/advisories/GHSA-673q-mjm6-r5xr), [GHSA-p3m5-59mp-jv5r](https://github.com/vercel/next.js/security/advisories/GHSA-p3m5-59mp-jv5r).

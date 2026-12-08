@@ -137,16 +137,30 @@ test("cancels an active task without allowing a late completion to overwrite it"
   assert.equal(cancelled, 1);
 });
 
-test("recovery fails running tasks without replaying their executor", async () => {
+test("recovery marks running tasks interrupted without replaying their executor", async () => {
   const store = makeStore([task("a", { status: "running" })]);
   let calls = 0;
   const scheduler = new TaskScheduler(store, async () => { calls += 1; return "unexpected"; }, undefined, { pollIntervalMs: 25 });
   await scheduler.recover();
   assert.equal(calls, 0);
-  assert.equal(store.tasks.get("a").status, "failed");
-  assert.match(store.tasks.get("a").error, /server restarted/i);
-  assert.equal(store.events[0].eventType, "restart_recovery_failed");
+  assert.equal(store.tasks.get("a").status, "interrupted");
+  assert.match(store.tasks.get("a").error, /server restart/i);
+  assert.equal(store.events[0].eventType, "task_interrupted");
   assert.equal(store.plans.get("plan-1").status, "failed");
+});
+
+test("a user can explicitly resume an interrupted task", async () => {
+  const store = makeStore([task("a", { status: "running" })]);
+  let calls = 0;
+  const scheduler = new TaskScheduler(store, async () => { calls += 1; return "explicit retry"; }, undefined, { pollIntervalMs: 25, retryBackoffMs: 0 });
+  await scheduler.recover();
+  assert.equal(calls, 0);
+  await scheduler.resumePlan("plan-1");
+  await waitFor(() => store.plans.get("plan-1").status === "succeeded");
+  scheduler.stop();
+  assert.equal(calls, 1);
+  assert.equal(store.tasks.get("a").status, "succeeded");
+  assert.equal(store.events.some((event) => event.eventType === "task_resumed_by_user"), true);
 });
 
 test("cancels a whole plan and all tasks that have not finished", async () => {

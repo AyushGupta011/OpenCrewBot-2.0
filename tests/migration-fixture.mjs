@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { join } from "node:path";
+import { createClient } from "@libsql/client";
+
+const dataDir = process.env.OPENCREWBOT_MIGRATION_TEST_DIR;
+process.env.OPENCREWBOT_DATA_DIR = dataDir;
+const seed = createClient({ url: `file:${join(dataDir, "opencrewbot.db")}` });
+await seed.batch([
+  "CREATE TABLE bots (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
+  "CREATE TABLE rooms (id TEXT PRIMARY KEY, data TEXT NOT NULL)",
+  "CREATE TABLE messages (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, created_at TEXT NOT NULL, data TEXT NOT NULL)",
+  "CREATE TABLE settings (key TEXT PRIMARY KEY, data TEXT NOT NULL)",
+  "CREATE TABLE conversations (id TEXT PRIMARY KEY, generation INTEGER NOT NULL DEFAULT 0, last_read_at TEXT)",
+  "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)",
+  "INSERT INTO schema_migrations VALUES (2, datetime('now'))",
+  "INSERT INTO schema_migrations VALUES (3, datetime('now'))",
+  "INSERT INTO bots VALUES ('legacy-sentinel', '{\"name\":\"preserved\"}')",
+  "CREATE TABLE plans (id TEXT PRIMARY KEY, instruction TEXT NOT NULL, status TEXT NOT NULL, output TEXT, error TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+  "CREATE TABLE tasks (id TEXT PRIMARY KEY, plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE, assigned_agent TEXT NOT NULL, description TEXT NOT NULL, dependencies TEXT NOT NULL DEFAULT '[]', status TEXT NOT NULL CHECK (status IN ('pending','ready','running','awaiting_approval','succeeded','failed','cancelled','timed_out')), approval_required INTEGER NOT NULL DEFAULT 0, started_at TEXT, completed_at TEXT, output TEXT, error TEXT, retry_count INTEGER NOT NULL DEFAULT 0, timeout_ms INTEGER NOT NULL DEFAULT 300000, retry_after TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)",
+  "CREATE TABLE task_events (id TEXT PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE, event_type TEXT NOT NULL, from_status TEXT, to_status TEXT NOT NULL, details TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL)",
+  "INSERT INTO plans VALUES ('plan-1','legacy plan','running',NULL,NULL,datetime('now'),datetime('now'))",
+  "INSERT INTO tasks VALUES ('task-1','plan-1','agent-1','legacy task','[]','running',0,datetime('now'),NULL,NULL,NULL,0,300000,NULL,datetime('now'),datetime('now'))",
+  "INSERT INTO task_events VALUES ('event-1','task-1','plan-1','task_started','ready','running','{}',datetime('now'))",
+], "write");
+await seed.close();
+
+const { db } = await import("../src/lib/server/db.ts");
+const client = await db();
+const bot = await client.execute({ sql: "SELECT data FROM bots WHERE id = ?", args: ["legacy-sentinel"] });
+const task = await client.execute({ sql: "SELECT status FROM tasks WHERE id = ?", args: ["task-1"] });
+const event = await client.execute({ sql: "SELECT event_type FROM task_events WHERE id = ?", args: ["event-1"] });
+const version = await client.execute("SELECT MAX(version) AS version FROM schema_migrations");
+await client.execute({ sql: "UPDATE tasks SET status = 'interrupted' WHERE id = ?", args: ["task-1"] });
+const foreignKeyCheck = await client.execute("PRAGMA foreign_key_check");
+assert.equal(bot.rows.length, 1);
+assert.equal(task.rows[0].status, "running");
+assert.equal(event.rows[0].event_type, "task_started");
+assert.equal(Number(version.rows[0].version), 4);
+assert.equal(foreignKeyCheck.rows.length, 0);
+console.log("legacy bot, running task, event history and foreign keys preserved; schema version 4 accepts interrupted");
+await client.close();

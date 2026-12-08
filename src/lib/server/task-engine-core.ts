@@ -39,8 +39,8 @@ export class TaskTimeoutError extends Error {
   }
 }
 
-const TERMINAL = new Set<TaskStatus>(["succeeded", "failed", "cancelled", "timed_out"]);
-const DEPENDENCY_FAILURES = new Set<TaskStatus>(["failed", "cancelled", "timed_out"]);
+const TERMINAL = new Set<TaskStatus>(["succeeded", "failed", "cancelled", "timed_out", "interrupted"]);
+const DEPENDENCY_FAILURES = new Set<TaskStatus>(["failed", "cancelled", "timed_out", "interrupted"]);
 
 export class TaskScheduler {
   private active = new Map<string, { controller: AbortController; promise: Promise<void> }>();
@@ -96,14 +96,14 @@ export class TaskScheduler {
       await this.store.changeTask(
         task.id,
         ["running"],
-        "failed",
+        "interrupted",
         {
-          error: "The server restarted while this task was running. It was not replayed because a tool side effect may already have happened.",
+          error: "Interrupted by a server restart. Retry explicitly; this task was not replayed because a tool side effect may already have happened.",
           completedAt: new Date(this.now()).toISOString(),
           retryAfter: null,
         },
-        "restart_recovery_failed",
-        { rule: "fail_running_task_without_automatic_replay" },
+        "task_interrupted",
+        { rule: "interrupted_without_automatic_replay" },
       );
     }
     await this.tick();
@@ -191,6 +191,33 @@ export class TaskScheduler {
     );
     void this.tick();
     return changed;
+  }
+
+  async resumePlan(planId: string): Promise<PlanRecord | null> {
+    const plan = await this.store.getPlan(planId);
+    if (!plan || plan.status === "succeeded" || plan.status === "cancelled") return null;
+    const tasks = await this.store.listTasks(planId);
+    const interrupted = tasks.filter((task) => task.status === "interrupted");
+    if (!interrupted.length) return null;
+    if (plan.status !== "running") {
+      await this.store.changePlan(planId, [plan.status], "running", { error: null, output: null, updatedAt: new Date(this.now()).toISOString() });
+    }
+    const resetIds = new Set(interrupted.map((task) => task.id));
+    for (const task of tasks) {
+      const blockedByInterrupted = task.status === "cancelled" && task.error?.startsWith("Dependency did not succeed: ") &&
+        resetIds.has(task.error.slice("Dependency did not succeed: ".length));
+      if (task.status !== "interrupted" && !blockedByInterrupted) continue;
+      await this.store.changeTask(
+        task.id,
+        [task.status],
+        "pending",
+        { retryCount: 0, retryAfter: null, error: null, output: null, startedAt: null, completedAt: null, updatedAt: new Date(this.now()).toISOString() },
+        task.status === "interrupted" ? "task_resumed_by_user" : "task_unblocked_by_resume",
+        { planId },
+      );
+    }
+    void this.tick();
+    return this.store.getPlan(planId);
   }
 
   async tick(): Promise<void> {
@@ -336,7 +363,7 @@ export class TaskScheduler {
     }
     const tasks = await this.store.listTasks(planId);
     if (!tasks.length || !tasks.every((task) => TERMINAL.has(task.status))) return;
-    const status: PlanStatus = tasks.some((task) => task.status === "failed" || task.status === "timed_out")
+    const status: PlanStatus = tasks.some((task) => task.status === "failed" || task.status === "timed_out" || task.status === "interrupted")
       ? "failed"
       : tasks.every((task) => task.status === "succeeded")
         ? "succeeded"
