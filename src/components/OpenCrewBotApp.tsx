@@ -22,7 +22,7 @@ import { AnalysisPanel } from "./panels/AnalysisPanel";
 export type Panel = { kind: "new-bot" } | { kind: "new-room" } | { kind: "settings" } | { kind: "connections" } | { kind: "tasks" } | { kind: "approvals" } | { kind: "memory" } | { kind: "skills" } | { kind: "analysis" } | null;
 
 /** Bots use details/memory/browser; rooms use members/settings. */
-export type InspectorTab = "details" | "memory" | "browser" | "members" | "settings";
+export type InspectorTab = "details" | "memory" | "browser" | "members" | "settings" | "collaboration";
 export interface InspectorState {
   open: boolean;
   tab: InspectorTab;

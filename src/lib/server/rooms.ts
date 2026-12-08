@@ -1,12 +1,20 @@
 // Group rooms: decide who answers, give each bot the part of the room it
 // hasn't seen, and let a bot hand off to a teammate by @mentioning them.
 import type { Bot, ChatMessage, Room, RouteNote } from "@/lib/shared/types";
-import { listBots, listMessages } from "./db";
+import { randomUUID } from "node:crypto";
+import type { CollaborationMessage } from "@/lib/shared/types";
+import { appendCollaborationMessage, listBots, listMessages } from "./db";
 import { pickResponders } from "./jev";
 import { runTurn, stopEpochOf } from "./runtime";
 
 /** How many bot-to-bot @mention hops one message from the person can start. */
 const MAX_HANDOFF_DEPTH = 2;
+const MAX_ROOM_TURNS = 8;
+const MAX_ROOM_CONTEXT_CHARS = 48_000;
+
+async function record(roomId: string, fromAgentId: string, kind: CollaborationMessage["kind"], content: string, depth: number, toAgentId?: string, mode: "LIVE" | "MOCK" = "MOCK") {
+  await appendCollaborationMessage({ id: randomUUID(), roomId, fromAgentId, toAgentId, kind, content, depth, mode, createdAt: new Date().toISOString() });
+}
 
 export function roomConversationId(roomId: string) {
   return `room:${roomId}`;
@@ -84,6 +92,7 @@ async function decideResponders(room: Room, members: Bot[], text: string, histor
 
 /** Handle the person's new room message: route it, then run each responder in turn. */
 export async function runRoom(room: Room, userMessage: ChatMessage): Promise<void> {
+  if (room.workState === "paused") return;
   const allBots = await listBots();
   const bots = new Map(allBots.map((b) => [b.id, b]));
   const members = room.memberIds.map((id) => bots.get(id)).filter((b): b is Bot => Boolean(b));
@@ -95,19 +104,37 @@ export async function runRoom(room: Room, userMessage: ChatMessage): Promise<voi
   const { bots: responders, route } = await decideResponders(room, members, messageText(userMessage), history, bots);
 
   const queue: Array<{ bot: Bot; route: RouteNote; depth: number }> = responders.map((bot) => ({ bot, route, depth: 0 }));
+  const visited = new Set<string>();
+  let turns = 0;
+  let contextChars = messageText(userMessage).length;
   while (queue.length && stopEpochOf(conversationId) === epoch) {
-    const { bot, route: note, depth } = queue.shift()!;
+    if (turns >= MAX_ROOM_TURNS || contextChars >= MAX_ROOM_CONTEXT_CHARS) break;
+    const first = queue.shift()!;
+    const batch = room.collaborationMode === "parallel" && first.depth === 0
+      ? [first, ...queue.splice(0, queue.filter((item) => item.depth === 0).length)]
+      : [first];
+    const eligible = batch.filter(({ bot }) => !visited.has(bot.id)).slice(0, MAX_ROOM_TURNS - turns);
+    if (!eligible.length) continue;
+    for (const { bot } of eligible) visited.add(bot.id);
+    turns += eligible.length;
     const transcript = await listMessages(conversationId, 60);
-    const reply = await runTurn({
-      bot,
-      conversationId,
-      content: roomPrompt(room, bot, members, catchUp(transcript, bot, bots), note.by === "handoff"),
-      route: note,
-    });
-    if (!reply || reply.status !== "done" || depth >= MAX_HANDOFF_DEPTH) continue;
-    for (const next of mentionsIn(messageText(reply), members)) {
-      if (next.id === bot.id || queue.some((q) => q.bot.id === next.id)) continue;
-      queue.push({ bot: next, route: { by: "handoff" }, depth: depth + 1 });
+    const results = await Promise.all(eligible.map(async ({ bot, route: note, depth }) => {
+      const reply = await runTurn({ bot, conversationId, content: roomPrompt(room, bot, members, catchUp(transcript, bot, bots), note.by === "handoff"), route: note });
+      if (reply?.status === "done") {
+        const text = messageText(reply);
+        await record(room.id, bot.id, "intermediate_output", text, depth, undefined, reply.mode ?? "MOCK");
+        return { bot, depth, reply, text };
+      }
+      return { bot, depth, reply, text: "" };
+    }));
+    for (const { bot, depth, reply, text } of results) {
+      contextChars += text.length;
+      if (!reply || reply.status !== "done" || depth >= MAX_HANDOFF_DEPTH) continue;
+      for (const next of mentionsIn(text, members)) {
+        if (next.id === bot.id || visited.has(next.id) || queue.some((q) => q.bot.id === next.id)) continue;
+        await record(room.id, bot.id, "delegate", `Delegated to ${next.name} by @mention.`, depth + 1, next.id, reply.mode ?? "MOCK");
+        queue.push({ bot: next, route: { by: "handoff" }, depth: depth + 1 });
+      }
     }
   }
 }

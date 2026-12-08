@@ -20,6 +20,10 @@ export const OWNER_ID = "owner";
 
 export const keys = {
   nebius: () => Boolean(process.env.NEBIUS_API_KEY),
+  openai: () => Boolean(process.env.OPENAI_API_KEY),
+  anthropic: () => Boolean(process.env.ANTHROPIC_API_KEY),
+  google: () => Boolean(process.env.GOOGLE_API_KEY),
+  openaiCompatible: () => Boolean(process.env.OPENCREWBOT_OPENAI_COMPAT_BASE_URL),
   tavily: () => Boolean(process.env.TAVILY_API_KEY),
   jev: () => Boolean(process.env.TYPESAFE_API_KEY),
   browserbase: () => Boolean(process.env.BROWSERBASE_API_KEY),
@@ -32,7 +36,7 @@ export const isMock = () => !keys.nebius();
 export function appStatus(): AppStatus {
   return {
     mock: isMock(),
-    keys: { nebius: keys.nebius(), tavily: keys.tavily(), jev: keys.jev(), browserbase: keys.browserbase(), composio: keys.composio() },
+    keys: { nebius: keys.nebius(), openai: keys.openai(), anthropic: keys.anthropic(), google: keys.google(), openaiCompatible: keys.openaiCompatible(), tavily: keys.tavily(), jev: keys.jev(), browserbase: keys.browserbase(), composio: keys.composio() },
     dataDir: DATA_DIR,
   };
 }

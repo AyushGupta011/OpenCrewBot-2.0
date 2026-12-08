@@ -12,8 +12,10 @@ The restart path was exercised with a development-only `OPENCREWBOT_TASK_TEST_DE
 
 ## Later requested phases
 
-The Chief of Staff planner and dynamic agent factory are implemented with mock-labelled fallbacks, but their live model calls are not credential-verified. Four-room collaboration, three verified live integrations, multi-provider routing, persistent scheduler, seven business demonstrations, and unrelated-business evaluation drill remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured providers remain mock unless their real credentials are supplied and verified.
+The Chief of Staff planner and dynamic agent factory use mock-labelled fallbacks, and their live model calls are not credential-verified. Four rooms and typed collaboration are present, but room work interrupted by process restart is not resumed from a durable queue. Three verified live integrations, persistent scheduler, seven business demonstrations, and unrelated-business evaluation drill remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured providers remain MOCK until credentials and end-to-end actions are verified.
 
 The memory manager assumes one local project and one local user. Task-scope files are created for completed tasks and are available to inspect, but no retention or pruning policy is implemented. The spreadsheet analyzer accepts CSV and XLSX up to 5 MB and 50,000 rows; it uses the first worksheet in an XLSX workbook and does not evaluate formulas beyond cached cell results.
+
+Task routes and provider fallbacks are configured in `.env`; there is no user-editable route-rules screen. Chat usage may be recorded per message, but aggregate provider cost per agent, task and plan is not implemented. Room limits count characters as a token-budget proxy and are not durable plan-wide budgets.
 
 Controlled Access denies all Browserbase browser tools. The current browser API can navigate to one allowed domain and then click arbitrary links without exposing the destination to each tool call, so domain restrictions cannot safely cover the whole browser session. Ask First and Full Access browser calls are wrapped by the policy gate. No multi-user identity system exists; audit rows can identify the local user, but not distinguish multiple people.

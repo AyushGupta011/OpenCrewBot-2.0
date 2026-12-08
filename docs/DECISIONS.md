@@ -32,7 +32,7 @@ Use Node.js's built-in `node:test` runner. It is part of the installed Node.js r
 
 ## Versioned SQLite migrations
 
-Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows. Migration 5 adds task capability and expected-output columns with safe defaults. Migration 6 adds durable approvals and policy audit, migration 7 adds atomic action-limit reservations, migration 8 records the audit actor, migration 9 adds the append-only memory provenance log, and migration 10 adds labelled analysis run history. The disposable legacy database test checks preservation of existing rows, foreign keys, task history, policy tables and new columns.
+Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows. Migration 5 adds task capability and expected-output columns with safe defaults. Migration 6 adds durable approvals and policy audit, migration 7 adds atomic action-limit reservations, migration 8 records the audit actor, migration 9 adds the append-only memory provenance log, migration 10 adds labelled analysis run history, migration 11 adds typed room collaboration history, and migration 12 stores each collaboration message's LIVE/MOCK mode. The disposable legacy database test checks preservation of existing rows, foreign keys, task history, policy tables and new columns.
 
 ## Phase 3 policy gate
 
@@ -52,6 +52,16 @@ Skills are `SKILL.md` files. The prompt includes only each skill's slug and desc
 
 Use ExcelJS 4.4.0 (MIT) to read XLSX files. CSV parsing remains local code. The analysis path calculates numeric summaries and grouped totals on the server, then stores the result and its LIVE/MOCK label in SQLite; the UI draws a chart from those calculated values. This adds a runtime dependency but no external service or per-file fee. File uploads are capped at 5 MB and 50,000 rows.
 
+## Phase 5 rooms, integrations and model routing
+
+Rooms still use the app's one process-local AgentController runtime. I added typed, persisted delegate and intermediate-output events, parallel or sequential initial responders, a two-hop handoff ceiling, duplicate-agent detection, and caps of eight turns and 48,000 accumulated response characters per room message. The character cap is a proxy for a token budget, not an exact tokenizer count. Room pause aborts in-flight work; resume re-enables the room for new messages. There is no durable room work queue, so room turns interrupted by a process restart are not continued automatically.
+
+I inspected the installed `@mastra/core` 1.76.0 declarations. Agent models accept a dynamic callback that can read `RequestContext`, and fallback arrays can specify per-model retry counts. `ModelSelectionProcessor` is also available, but it adds a classifier model call; I used a deterministic task classifier to choose the configured research, coding or analysis route without another model request, then let Mastra try the configured fallback list. The agent's selected model remains its default when no task route is configured. Provider credentials are detected by provider and no value is copied into status, UI or evidence.
+
+The provider set uses Mastra's installed model router for Nebius, OpenAI, Anthropic and Google model IDs. I added `@ai-sdk/openai-compatible` 2.0.62 (Apache-2.0) for the optional local or hosted OpenAI-compatible endpoint because the app has no registered custom Mastra gateway. `OPENCREWBOT_OPENAI_COMPAT_BASE_URL` and optional `OPENCREWBOT_OPENAI_COMPAT_API_KEY` configure it. Model-route and fallback IDs are environment configuration, so credentials are not persisted in the database.
+
+Integration status becomes LIVE only after the central policy audit records a completed tool call. A configured key, connected OAuth app or successful MCP tool-list handshake alone is not enough. The manager shows MOCK for integrations without that evidence. The verification script performs read-only reachability checks where credentials exist and writes sanitized status evidence; it does not claim a live tool execution.
+
 ## Sources checked
 
 - [Mastra workflow overview](https://mastra.ai/docs/workflows/overview)
@@ -59,6 +69,9 @@ Use ExcelJS 4.4.0 (MIT) to read XLSX files. CSV parsing remains local code. The 
 - [Mastra storage](https://mastra.ai/docs/storage)
 - [Mastra ModelSelectionProcessor](https://mastra.ai/reference/processors/model-selection-processor)
 - Installed package declarations and exports under `node_modules/@mastra/core/dist/workflows` and `node_modules/@mastra/libsql/dist/storage/domains/workflows`.
+- Installed model configuration declarations under `node_modules/@mastra/core/dist/agent/types.d.ts` and `node_modules/@mastra/core/dist/agent-controller/session.d.ts`.
+- [Mastra agents and model IDs](https://mastra.ai/docs/agents/overview)
+- [AI SDK OpenAI-compatible providers](https://ai-sdk.dev/providers/openai-compatible-providers)
 
 ## Next.js security advisory (checked 2026-12-08)
 

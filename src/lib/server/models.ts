@@ -98,7 +98,14 @@ export async function listModels(fresh = false): Promise<ModelOption[]> {
   const cached = g.__opencrewbotModels;
   if (!fresh && cached && Date.now() - cached.at < LIVE_TTL_MS) return cached.options;
   const live = await fetchLive();
-  const options = (live ?? staticOptions).slice().sort((a, b) => Number(b.tools) - Number(a.tools) || a.id.localeCompare(b.id));
+  const hosted: ModelOption[] = [
+    { id: "openai:gpt-6.2-sol", label: "GPT 6.2 Sol", provider: "OpenAI", context: 1000000, tools: true, reasoning: true, vision: true, inputPerM: null, outputPerM: null, live: Boolean(process.env.OPENAI_API_KEY) },
+    { id: "anthropic:claude-sonnet-5-5", label: "Claude Sonnet 5.5", provider: "Anthropic", context: 1000000, tools: true, reasoning: true, vision: true, inputPerM: null, outputPerM: null, live: Boolean(process.env.ANTHROPIC_API_KEY) },
+    { id: "google:gemini-3.8-flash", label: "Gemini 3.8 Flash", provider: "Google", context: 1000000, tools: true, reasoning: true, vision: true, inputPerM: null, outputPerM: null, live: Boolean(process.env.GOOGLE_API_KEY) },
+  ];
+  const compatModel = process.env.OPENCREWBOT_OPENAI_COMPAT_MODEL?.trim();
+  if (compatModel) hosted.push({ id: `openai-compatible:${compatModel}`, label: compatModel, provider: "OpenAI-compatible", context: 128000, tools: true, reasoning: false, vision: false, inputPerM: null, outputPerM: null, live: Boolean(process.env.OPENCREWBOT_OPENAI_COMPAT_BASE_URL) });
+  const options = [...(live ?? staticOptions), ...hosted].slice().sort((a, b) => Number(b.tools) - Number(a.tools) || a.id.localeCompare(b.id));
   if (live) g.__opencrewbotModels = { at: Date.now(), options };
   return options;
 }

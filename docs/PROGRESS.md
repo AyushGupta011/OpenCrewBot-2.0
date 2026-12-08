@@ -33,6 +33,10 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - Phase 4 ships eight general-purpose skills; prompts include only the skill index and agents load instructions on demand. Custom skills can be added through the Skills and Tools panel without restart.
 - CSV and XLSX analysis computes numeric statistics and group totals on the server, stores results with a LIVE/MOCK label, and renders a bar chart. ExcelJS 4.4.0 MIT was added and recorded in `docs/LICENSES.md`.
 - Phase 4 evidence: `docs/evidence/phase-4-memory-skills-analysis.txt`.
+- Phase 5 adds capability-matched room proposals from plans or natural-language instructions, parallel/sequential initial responders, a typed policy-gated collaboration log, pause/resume for new room messages, and stored LIVE/MOCK output labels. Migrations 11 and 12 add typed collaboration history and execution mode without replacing the existing database.
+- Phase 5 model routing supports five providers and optional compatible endpoints, task-class routes, fallback chains and per-message mode labels. The integration verification script ran, but Nebius, Tavily, Browserbase and Composio were all MOCK because credentials or endpoint configuration were absent. Evidence: `docs/evidence/phase-5-integration-check.json`.
+- Phase 5 local app smoke passed: the natural-language proposal selected six agents, the app created the room immediately, pause/resume endpoints worked, and the temporary room was deleted. The running bootstrap returned four rooms and nine agents. Evidence: `docs/evidence/phase-5-room-smoke.json`.
+- Phase 5 validation after the room naming regression test: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings; `pnpm.cmd test` exit 0 with 28 passed and 0 failed. The 26-test full output is in `docs/evidence/phase-5-checks.txt`; the two added room proposal tests passed in the follow-up run.
 
 ## In progress
 
@@ -43,8 +47,8 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 
 ## Next
 
-1. Finish Phase 5 collaboration rooms, integrations and multi-provider model routing; live integration evidence remains blocked on credentials.
-2. Complete Phase 6 scheduler and UI, then Phase 7 demonstrations and evidence. Do not claim a live integration without an end-to-end credentialed run.
+1. Phase 5 implementation is complete, with live integration verification blocked by missing credentials and local room route smoke check not verified.
+2. Implement and validate Phase 6 scheduler and UI, then Phase 7 demonstrations and reproducibility evidence. Do not claim a live integration without a credentialed end-to-end run.
 
 ## Known issues
 
@@ -52,7 +56,7 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
 - Planner and agent factory live model generation are not credential-verified; planner mock mode uses deterministic generic tasks and the factory uses a template-based agent draft. Synthesis is deterministic and does not make a second model call.
-- Typed room protocol, live integrations, provider routing, persistent scheduler and requested demonstrations remain incomplete.
+- Room protocol and provider routing are present, but room pause/restart recovery and exact token budgets are incomplete. Persistent scheduled workflows and requested demonstrations remain incomplete.
 - Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skill and memory settings still need integration with the Phase 4 managers.
 
 ## Decisions made
@@ -67,14 +71,14 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 | Minimum | Status | Evidence |
 | --- | --- | --- |
 | 8 configured agents | Met (8 seeded; ninth dynamic agent saved) | `docs/evidence/phase-2-planner-smoke.txt` |
-| 4 rooms | Not met (1 existing room) | `docs/FEATURE_AUDIT.md` |
+| 4 rooms | Met (running app returned 4); UI and natural-language creation work immediately | `docs/evidence/phase-5-room-smoke.json` |
 | Dynamic agent creation | Met (reviewed spec saved and immediately usable) | `docs/evidence/phase-2-planner-smoke.txt` |
 | Parallel execution | Met for plan tasks | `tests/task-engine.test.mjs` |
 | Individual and shared project memory | Met (agent, room and project Markdown plus provenance log) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
 | 8 skills | Met (eight built-in SKILL.md files and loader) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
-| 3 live integrations | Not met (none credential-verified) | `docs/NEEDS_FROM_AUTHOR.md` |
+| 3 live integrations | Not met (all four checks returned MOCK; credentials absent) | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
 | 3 permission levels | Met (Ask First, Controlled Access, Full Access) | `docs/evidence/phase-3-policy-gate.txt` |
-| Scheduled workflows | Not met | `docs/FEATURE_AUDIT.md` |
+| Scheduled workflows | Not met; Phase 6 | `docs/FEATURE_AUDIT.md` |
 | Approval centre | Met for local single-user operation | `docs/evidence/phase-3-policy-gate.txt` |
 | Execution history | Met for task engine event history | `tests/task-engine.test.mjs` |
 | Failure recovery demonstrated | Met | `docs/evidence/phase-1-restart-recovery.txt` |

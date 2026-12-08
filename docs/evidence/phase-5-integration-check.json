@@ -1,0 +1,25 @@
+{
+  "checkedAt": "2026-12-08T21:29:39.037Z",
+  "checks": [
+    {
+      "name": "Nebius model catalog",
+      "mode": "MOCK",
+      "evidence": "Credential or endpoint is not configured."
+    },
+    {
+      "name": "Tavily search",
+      "mode": "MOCK",
+      "evidence": "Credential or endpoint is not configured."
+    },
+    {
+      "name": "Browserbase API",
+      "mode": "MOCK",
+      "evidence": "Credential or endpoint is not configured."
+    },
+    {
+      "name": "Composio catalog (requires local app)",
+      "mode": "MOCK",
+      "evidence": "Credential or endpoint is not configured."
+    }
+  ]
+}

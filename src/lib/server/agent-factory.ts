@@ -1,7 +1,7 @@
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
 import type { BotTools } from "@/lib/shared/types";
-import { isMock } from "./config";
+import { modelChain, selectModelId } from "./model-routing";
 import { listBots } from "./db";
 import { InputError } from "./errors";
 import { findModel } from "./models";
@@ -44,7 +44,7 @@ export async function draftAgentSpec(instruction: string): Promise<{ spec: Agent
   if (!cleaned || cleaned.length > 8_000) throw new InputError("Describe the agent in 1 to 8,000 characters.");
   const bots = await listBots();
   const model = bots[0]?.model ?? "MiniMaxAI/MiniMax-M3";
-  if (isMock()) return { spec: AgentSpecSchema.parse(mockSpec(cleaned, model)), mock: true };
+  if (!modelChain(selectModelId(model, "general")).length) return { spec: AgentSpecSchema.parse(mockSpec(cleaned, model)), mock: true };
 
   const planner = bots.find((bot) => /planning|chief of staff/i.test(bot.title)) ?? bots[0];
   if (!planner) throw new InputError("Create an existing agent before asking it to design another one.");
@@ -52,7 +52,7 @@ export async function draftAgentSpec(instruction: string): Promise<{ spec: Agent
     id: `agent-factory-${planner.id}`,
     name: "Agent factory",
     instructions: "Convert the user's description into a general-purpose agent specification. Use least privilege for tools, keep approval at ask unless the user explicitly describes a safe controlled need, and define capabilities that can be matched to work. Do not tailor the result to a named business unless the user asks.",
-    model: `nebius/${planner.model}`,
+    model: modelChain(selectModelId(planner.model, "general")),
   });
   const response = await agent.generate(`Create a validated agent configuration from this request:\n${cleaned}`, { structuredOutput: { schema: AgentSpecSchema } });
   const parsed = AgentSpecSchema.safeParse(response.object);

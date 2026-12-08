@@ -45,6 +45,10 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             what="The open-source models every bot runs on. Without it, bots use a scripted mock model."
             href="https://tokenfactory.nebius.com"
           />
+          <KeyRow name="OpenAI" envVar="OPENAI_API_KEY" ok={Boolean(status?.keys.openai)} what="Hosted OpenAI models selectable per agent." href="https://platform.openai.com/api-keys" />
+          <KeyRow name="Anthropic" envVar="ANTHROPIC_API_KEY" ok={Boolean(status?.keys.anthropic)} what="Hosted Anthropic models selectable per agent." href="https://console.anthropic.com/settings/keys" />
+          <KeyRow name="Google" envVar="GOOGLE_API_KEY" ok={Boolean(status?.keys.google)} what="Hosted Google models selectable per agent." href="https://aistudio.google.com/app/apikey" />
+          <KeyRow name="OpenAI-compatible endpoint" envVar="OPENCREWBOT_OPENAI_COMPAT_BASE_URL" ok={Boolean(status?.keys.openaiCompatible)} what="Local or hosted OpenAI-compatible model server. The API key is optional for local endpoints." href="https://ai-sdk.dev/providers/openai-compatible-providers" />
           <KeyRow name="Tavily" envVar="TAVILY_API_KEY" ok={Boolean(status?.keys.tavily)} what="Web search, page reading and site crawls." href="https://app.tavily.com" />
           <KeyRow
             name="Browserbase"

@@ -1,11 +1,12 @@
 # Dependency licenses
 
-This inventory lists the dependencies declared directly in `package.json`. Versions and SPDX license identifiers were read from the installed package metadata on 2026-12-08. Transitive package licenses are carried in `pnpm-lock.yaml` package metadata and must also be reviewed when dependency changes affect the resolved tree. No third-party dependency was added in Phase 3.
+This inventory lists the dependencies declared directly in `package.json`. Versions and SPDX license identifiers were read from installed package metadata on 2026-12-09. Transitive package licenses are carried in `pnpm-lock.yaml` package metadata and must also be reviewed when dependency changes affect the resolved tree.
 
 | Package | Installed version | License | Scope |
 | --- | ---: | --- | --- |
 | `@composio/core` | 0.23.0 | ISC | runtime |
 | `@composio/mastra` | 0.10.5 | ISC | runtime |
+| `@ai-sdk/openai-compatible` | 2.0.62 | Apache-2.0 | runtime |
 | `@libsql/client` | 0.18.0 | MIT | runtime |
 | `@mastra/agent-browser` | 0.5.3 | Apache-2.0 | runtime |
 | `@mastra/core` | 1.76.0 | Apache-2.0 | runtime |
@@ -40,4 +41,4 @@ Tests use Node.js `node:test`, part of Node.js v22.14.0, distributed under the M
 
 ## Dependency changes
 
-ExcelJS 4.4.0 was added in Phase 4 to parse XLSX workbooks on the server. Its npm and upstream package metadata declare MIT; no other third-party package was added in Phase 4.
+ExcelJS 4.4.0 was added in Phase 4 to parse XLSX workbooks on the server (MIT). `@ai-sdk/openai-compatible` 2.0.62 was added in Phase 5 for configured OpenAI-compatible endpoints (Apache-2.0). Both licenses were checked in installed package metadata.

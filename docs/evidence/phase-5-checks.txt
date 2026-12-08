@@ -1,0 +1,268 @@
+Phase 5 checks (2026-12-09)
+
+> pnpm.cmd exec tsc --noEmit
+
+> pnpm.cmd lint
+$ eslint
+
+C:\Users\AYUSH GUPTA\Desktop\OpenCrewBot-2.0\.github\modernize\.runtime\agent-hooks\guardModernizeDelegation.mjs
+    1:8   warning  'crypto' is defined but never used               @typescript-eslint/no-unused-vars
+  214:10  warning  'serializedToolInput' is defined but never used  @typescript-eslint/no-unused-vars
+  225:44  warning  'toolInput' is defined but never used            @typescript-eslint/no-unused-vars
+  426:43  warning  'payload' is defined but never used              @typescript-eslint/no-unused-vars
+
+✖ 4 problems (0 errors, 4 warnings)
+
+
+> pnpm.cmd test
+$ node --experimental-strip-types --experimental-loader ./tests/ts-loader.mjs --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs tests/planner.test.mjs tests/mock-flow.test.mjs tests/policy-gate.test.mjs tests/credentials.test.mjs tests/memory.test.mjs tests/data-analysis.test.mjs tests/skills.test.mjs tests/model-routing.test.mjs
+TAP version 13
+# (node:53016) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:53016) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# Subtest: a failed transcript request leaves loading state and a later retry clears the error
+ok 1 - a failed transcript request leaves loading state and a later retry clears the error
+  ---
+  duration_ms: 3.715
+  ...
+# (node:49532) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49532) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:49532) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:49532) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/mcp-servers.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: MCP credentials are encrypted at rest and legacy plaintext settings migrate when a key is configured
+ok 2 - MCP credentials are encrypted at rest and legacy plaintext settings migrate when a key is configured
+  ---
+  duration_ms: 1746.302
+  ...
+# (node:56668) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:56668) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:56668) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:56668) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/data-analysis.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: CSV analysis computes row statistics and group totals from the supplied cells
+ok 3 - CSV analysis computes row statistics and group totals from the supplied cells
+  ---
+  duration_ms: 4.3743
+  ...
+# Subtest: XLSX analysis reads workbook cells and computes numeric summaries
+ok 4 - XLSX analysis reads workbook cells and computes numeric summaries
+  ---
+  duration_ms: 140.3191
+  ...
+# Subtest: CSV parser rejects unclosed quoted fields and preserves embedded commas
+ok 5 - CSV parser rejects unclosed quoted fields and preserves embedded commas
+  ---
+  duration_ms: 1.5366
+  ...
+# (node:53944) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:53944) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:53944) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:53944) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/scoped-memory.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# (node:22464) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:22464) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:22464) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:22464) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/scoped-memory.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: memory is read fresh after manual edits, records provenance and survives a process restart
+ok 6 - memory is read fresh after manual edits, records provenance and survives a process restart
+  ---
+  duration_ms: 2692.8587
+  ...
+# (node:20564) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:62288) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:62288) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:62288) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:62288) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/db.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: versioned migrations preserve legacy data, task history and foreign keys
+ok 7 - versioned migrations preserve legacy data, task history and foreign keys
+  ---
+  duration_ms: 2057.9649
+  ...
+# (node:54056) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:54056) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:54056) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:54056) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/task-engine-core.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: full mock flow works with all provider keys absent: planning, parallel work, approval, memory and labelled output
+ok 8 - full mock flow works with all provider keys absent: planning, parallel work, approval, memory and labelled output
+  ---
+  duration_ms: 147.5272
+  ...
+# (node:59748) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:59748) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:59748) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:59748) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/model-routing.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: model routing classifies task content and honors configured task-specific routes
+ok 9 - model routing classifies task content and honors configured task-specific routes
+  ---
+  duration_ms: 2.1837
+  ...
+# Subtest: provider keys gate live models and configured fallbacks
+ok 10 - provider keys gate live models and configured fallbacks
+  ---
+  duration_ms: 0.8904
+  ...
+# (node:57576) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:57576) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:57576) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:57576) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/planner.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: planner schema rejects unknown agents, unresolved dependencies and cycles
+ok 11 - planner schema rejects unknown agents, unresolved dependencies and cycles
+  ---
+  duration_ms: 8.8965
+  ...
+# Subtest: synthesis assembles only completed task outputs without inventing content
+ok 12 - synthesis assembles only completed task outputs without inventing content
+  ---
+  duration_ms: 0.4436
+  ...
+# Subtest: planner retries once with validation feedback before accepting corrected output
+ok 13 - planner retries once with validation feedback before accepting corrected output
+  ---
+  duration_ms: 1.0396
+  ...
+# Subtest: planner fails visibly after one correction attempt
+ok 14 - planner fails visibly after one correction attempt
+  ---
+  duration_ms: 1.1564
+  ...
+# (node:61676) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:61676) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:61676) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:61676) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/policy-gate.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: central gate prevents rejected side effects, enforces controlled domains and action caps, and audits approved execution
+ok 15 - central gate prevents rejected side effects, enforces controlled domains and action caps, and audits approved execution
+  ---
+  duration_ms: 955.959
+  ...
+# (node:62996) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:62996) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (node:62996) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:62996) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/skills.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: the prompt lists only skill summaries and sees a newly added SKILL.md without a restart
+ok 16 - the prompt lists only skill summaries and sees a newly added SKILL.md without a restart
+  ---
+  duration_ms: 794.5181
+  ...
+# (node:57076) ExperimentalWarning: `--experimental-loader` may be removed in the future; instead use `register()`:
+# --import 'data:text/javascript,import { register } from "node:module"; import { pathToFileURL } from "node:url"; register("./tests/ts-loader.mjs", pathToFileURL("./"));'
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:57076) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# Subtest: runs a dependency only after its prerequisite succeeds and passes output downstream
+ok 17 - runs a dependency only after its prerequisite succeeds and passes output downstream
+  ---
+  duration_ms: 25.2866
+  ...
+# (node:57076) ExperimentalWarning: Type Stripping is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# (node:57076) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///C:/Users/AYUSH%20GUPTA/Desktop/OpenCrewBot-2.0/src/lib/server/task-engine-core.ts is not specified and it doesn't parse as CommonJS.
+# Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+# To eliminate this warning, add "type": "module" to C:\\Users\\AYUSH GUPTA\\Desktop\\OpenCrewBot-2.0\\package.json.
+# Subtest: runs ready tasks in parallel up to the configured cap
+ok 18 - runs ready tasks in parallel up to the configured cap
+  ---
+  duration_ms: 103.1235
+  ...
+# Subtest: retries failures with backoff and records attempts
+ok 19 - retries failures with backoff and records attempts
+  ---
+  duration_ms: 15.7586
+  ...
+# Subtest: times out an execution and marks the final status timed_out
+ok 20 - times out an execution and marks the final status timed_out
+  ---
+  duration_ms: 31.8252
+  ...
+# Subtest: cancels an active task without allowing a late completion to overwrite it
+ok 21 - cancels an active task without allowing a late completion to overwrite it
+  ---
+  duration_ms: 15.02
+  ...
+# Subtest: recovery marks running tasks interrupted without replaying their executor
+ok 22 - recovery marks running tasks interrupted without replaying their executor
+  ---
+  duration_ms: 1.1162
+  ...
+# Subtest: a user can explicitly resume an interrupted task
+ok 23 - a user can explicitly resume an interrupted task
+  ---
+  duration_ms: 13.9276
+  ...
+# Subtest: cancels a whole plan and all tasks that have not finished
+ok 24 - cancels a whole plan and all tasks that have not finished
+  ---
+  duration_ms: 0.7763
+  ...
+# Subtest: asks the recovery planner to reassign an exhausted task and retries it with the alternate agent
+ok 25 - asks the recovery planner to reassign an exhausted task and retries it with the alternate agent
+  ---
+  duration_ms: 16.1402
+  ...
+# Subtest: continues downstream work with a partial result and includes the failure reason in the final deliverable
+ok 26 - continues downstream work with a partial result and includes the failure reason in the final deliverable
+  ---
+  duration_ms: 14.4292
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10048.2871
+Follow-up after room proposal naming fix (2026-12-09):
+- pnpm.cmd exec tsc --noEmit: exit 0
+- pnpm.cmd lint: exit 0; 0 errors, same 4 existing warnings in .github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs
+- pnpm.cmd test: exit 0; 28 passed, 0 failed (includes both tests/room-proposals.test.mjs tests)

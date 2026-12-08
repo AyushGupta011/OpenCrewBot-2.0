@@ -8,7 +8,7 @@ import type { PlanRecord, TaskRecord } from "./task-engine-core";
 import type { PlanStatus, TaskStatus } from "@/lib/shared/types";
 
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 12;
 const LEGACY_SCHEMA_VERSION = 2;
 
 async function open(): Promise<Client> {
@@ -211,6 +211,30 @@ async function open(): Promise<Client> {
       )`,
       "CREATE INDEX analysis_runs_by_created ON analysis_runs (created_at)",
       "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (10, datetime('now'))",
+    ], "write");
+  }
+  if (version < 11) {
+    await client.batch([
+      `CREATE TABLE collaboration_messages (
+        id TEXT PRIMARY KEY,
+        room_id TEXT NOT NULL,
+        plan_id TEXT,
+        from_agent_id TEXT NOT NULL,
+        to_agent_id TEXT,
+        kind TEXT NOT NULL CHECK (kind IN ('delegate','ask','share_research','challenge','verify','intermediate_output')),
+        content TEXT NOT NULL,
+        depth INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX collaboration_messages_by_room ON collaboration_messages (room_id, created_at)",
+      "CREATE INDEX collaboration_messages_by_plan ON collaboration_messages (plan_id, created_at)",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (11, datetime('now'))",
+    ], "write");
+  }
+  if (version < 12) {
+    await client.batch([
+      "ALTER TABLE collaboration_messages ADD COLUMN mode TEXT NOT NULL DEFAULT 'MOCK' CHECK (mode IN ('LIVE','MOCK'))",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (12, datetime('now'))",
     ], "write");
   }
   return client;
@@ -625,4 +649,13 @@ export async function saveAnalysisRun(fileName: string, mode: "LIVE" | "MOCK", r
 export async function listAnalysisRuns(limit = 50): Promise<Array<{ id: string; fileName: string; mode: "LIVE" | "MOCK"; result: Record<string, unknown>; createdAt: string }>> {
   const rows = await (await db()).execute({ sql: "SELECT * FROM analysis_runs ORDER BY created_at DESC LIMIT ?", args: [limit] });
   return rows.rows.map((row) => ({ id: String(row.id), fileName: String(row.file_name), mode: String(row.mode) as "LIVE" | "MOCK", result: JSON.parse(String(row.result)) as Record<string, unknown>, createdAt: String(row.created_at) }));
+}
+
+export async function appendCollaborationMessage(message: import("@/lib/shared/types").CollaborationMessage): Promise<void> {
+  await (await db()).execute({ sql: "INSERT INTO collaboration_messages (id, room_id, plan_id, from_agent_id, to_agent_id, kind, content, depth, created_at, mode) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", args: [message.id, message.roomId, message.planId ?? null, message.fromAgentId, message.toAgentId ?? null, message.kind, message.content.slice(0, 12_000), message.depth, message.createdAt, message.mode] });
+}
+
+export async function listCollaborationMessages(roomId: string, limit = 200): Promise<import("@/lib/shared/types").CollaborationMessage[]> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM collaboration_messages WHERE room_id = ? ORDER BY created_at DESC LIMIT ?", args: [roomId, limit] });
+  return rows.rows.map((row) => ({ id: String(row.id), roomId: String(row.room_id), ...(row.plan_id ? { planId: String(row.plan_id) } : {}), fromAgentId: String(row.from_agent_id), ...(row.to_agent_id ? { toAgentId: String(row.to_agent_id) } : {}), kind: String(row.kind) as import("@/lib/shared/types").CollaborationKind, content: String(row.content), depth: Number(row.depth), mode: String(row.mode) as "LIVE" | "MOCK", createdAt: String(row.created_at) })).reverse();
 }

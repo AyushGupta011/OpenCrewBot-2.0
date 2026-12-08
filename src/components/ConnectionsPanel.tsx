@@ -194,6 +194,18 @@ export function ConnectionsPanel({ onClose }: { onClose: () => void }) {
         access.
       </p>
 
+      <section className="mt-4 rounded-2xl bg-raised p-4">
+        <h3 className="text-[12.5px] font-medium text-mute">Integration verification</h3>
+        <p className="mt-1 text-[12px] text-faint">A configured credential or successful connection alone is not an end-to-end verification. LIVE appears after a gated tool action succeeds.</p>
+        <ul className="mt-2 divide-y divide-line">
+          {(data?.integrations ?? []).map((integration) => <li key={integration.id} className="flex items-start justify-between gap-3 py-2 text-[12px]">
+            <span><span className="block font-medium">{integration.name}</span><span className="text-faint">{integration.evidence}</span></span>
+            <span className={integration.mode === "LIVE" ? "text-ok" : "text-warn"}>{integration.mode}</span>
+          </li>)}
+          {!(data?.integrations?.length) && <li className="py-2 text-[12px] text-warn">MOCK · No integration has end-to-end evidence yet.</li>}
+        </ul>
+      </section>
+
       <section className="mt-6">
         <div className="mb-2 flex items-center justify-between">
           <h3 className="flex items-center gap-1.5 text-[12.5px] font-medium text-mute">

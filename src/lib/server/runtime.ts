@@ -7,9 +7,10 @@ import { AgentController, type AgentControllerEvent, type Session } from "@mastr
 import type { MastraBrowser } from "@mastra/core/browser";
 import { LibSQLStore } from "@mastra/libsql";
 import { Memory } from "@mastra/memory";
+import { RequestContext } from "@mastra/core/request-context";
 import { randomUUID } from "node:crypto";
 import type { Bot, ChatMessage, ConversationId, Part, RouteNote } from "@/lib/shared/types";
-import { MASTRA_DB_URL, OWNER_ID, isMock } from "./config";
+import { MASTRA_DB_URL, OWNER_ID } from "./config";
 import { conversationGeneration, getBot, saveMessage, createPolicyApproval, getPolicyApproval, resolvePolicyApproval, appendPolicyAudit, updatePolicyApprovalResult } from "./db";
 import { publish } from "./bus";
 import { costUsd, findModel } from "./models";
@@ -19,6 +20,7 @@ import { buildConnectorTools, connectionsVersion } from "./connectors";
 import { systemPrompt } from "./prompt";
 import { buildTools, toolCategory, toolLabel, toolPreview, toolSources } from "./tools";
 import { gateTools, actionPreview } from "./policy-gate";
+import { classifyTask, modelChain, modelMode, selectModelId } from "./model-routing";
 
 // ── shared state that must survive Next.js hot reloads ─────────────────
 
@@ -74,7 +76,7 @@ async function signatureOf(bot: Bot): Promise<string> {
     policy: bot.policy,
     connections: bot.connections,
     connectionsVersion: bot.connections.length ? await connectionsVersion() : 0,
-    mock: isMock(),
+    modelLive: modelMode(bot.model),
   });
 }
 
@@ -83,7 +85,7 @@ async function signatureOf(bot: Bot): Promise<string> {
 async function createBrowser(bot: Bot): Promise<MastraBrowser | undefined> {
   if (!bot.tools.browser) return undefined;
   const { AgentBrowser } = await import("@mastra/agent-browser");
-  const model = isMock() ? undefined : await findModel(bot.model);
+  const model = modelMode(bot.model) === "MOCK" ? undefined : await findModel(bot.model);
   return new AgentBrowser({
     cdpUrl: () => createSession(bot.id),
     scope: "shared",
@@ -109,7 +111,12 @@ async function buildRuntime(bot: Bot): Promise<BotRuntime> {
       const conversationId = parts.length >= 2 ? `${parts[0]}:${parts[1]}` : undefined;
       return systemPrompt(holder.bot, capabilities, builtIn.instructions, conversationId);
     },
-    model: isMock() ? createMockModel(bot.name) : () => `nebius/${holder.bot.model}`,
+    model: ({ requestContext }) => {
+      const kind = requestContext.get("opencrewbot:taskKind");
+      const taskKind = kind === "research" || kind === "coding" || kind === "analysis" ? kind : "general";
+      const modelId = selectModelId(holder.bot.model, taskKind);
+      return modelChain(modelId).length ? modelChain(modelId) : createMockModel(holder.bot.name);
+    },
     tools: gateTools({ ...connectors.tools, ...builtIn.tools }, bot),
     memory,
   });
@@ -220,7 +227,7 @@ class TurnFolder {
   readonly done = new Promise<ChatMessage>((r) => (this.resolveDone = r));
   finished = false;
 
-  constructor(conversationId: ConversationId, bot: Bot, route?: RouteNote) {
+  constructor(conversationId: ConversationId, bot: Bot, route?: RouteNote, modelId = bot.model, mode: "LIVE" | "MOCK" = modelMode(modelId)) {
     this.message = {
       id: randomUUID(),
       conversationId,
@@ -229,7 +236,8 @@ class TurnFolder {
       createdAt: new Date().toISOString(),
       status: "streaming",
       parts: [],
-      model: isMock() ? "mock" : bot.model,
+      model: mode === "MOCK" ? "mock" : modelId,
+      mode,
       route,
     };
   }
@@ -400,7 +408,10 @@ export function runTurn(request: TurnRequest): Promise<ChatMessage | null> {
 async function executeTurn({ bot, conversationId, content, route }: TurnRequest): Promise<ChatMessage> {
   const latest = (await getBot(bot.id)) ?? bot;
   const k = key(conversationId, latest.id);
-  const folder = new TurnFolder(conversationId, latest, route);
+  const taskKind = classifyTask(content);
+  const routedModel = selectModelId(latest.model, taskKind);
+  const mode = modelChain(routedModel).length ? "LIVE" : "MOCK";
+  const folder = new TurnFolder(conversationId, latest, route, routedModel, mode);
   setRunning(conversationId, latest.id, true);
   state.folders.set(k, folder);
   await saveMessage(folder.message);
@@ -410,7 +421,9 @@ async function executeTurn({ bot, conversationId, content, route }: TurnRequest)
   try {
     const session = await sessionFor(latest, conversationId);
     unsubscribe = session.subscribe((event) => folder.handle(event));
-    await session.sendMessage({ content });
+    const requestContext: RequestContext = new RequestContext();
+    requestContext.set("opencrewbot:taskKind", taskKind);
+    await session.sendMessage({ content, requestContext });
     // The run settled. If no terminal event reached us and nothing waits on the
     // person, close the turn here so it never hangs as "streaming".
     if (!folder.finished && !folder.waitingOnPerson()) await folder.finish("done");

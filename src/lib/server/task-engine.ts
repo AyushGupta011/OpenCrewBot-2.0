@@ -5,7 +5,6 @@ import * as db from "./db";
 import { publish } from "./bus";
 import { runTurn, stopConversation } from "./runtime";
 import { InputError } from "./errors";
-import { isMock } from "./config";
 import { appendScopedMemory } from "./scoped-memory";
 import { TaskScheduler, type PlanRecord, type TaskExecutor, type TaskRecord, type TaskStore } from "./task-engine-core";
 
@@ -98,8 +97,9 @@ async function executeAgentTask(task: TaskRecord, upstream: Record<string, strin
     if (!message) throw new InputError("Task was cancelled before its agent turn started.");
     if (message.status !== "done") throw new InputError(message.error || "Agent turn ended with status " + message.status + ".");
     const output = message.parts.filter((part) => part.kind === "text").map((part) => part.kind === "text" ? part.text : "").join("\n").trim();
-    await appendScopedMemory("task", task.id, output, `Completed execution task ${task.id} in plan ${task.planId}.`);
-    return isMock() ? `[MOCK] ${output}` : output;
+    const labelledOutput = `[${message.mode ?? "MOCK"}] ${output}`;
+    await appendScopedMemory("task", task.id, labelledOutput, `Completed execution task ${task.id} in plan ${task.planId}.`);
+    return labelledOutput;
   } finally {
     signal.removeEventListener("abort", stop);
   }

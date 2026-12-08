@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink, Pencil, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/client/api";
 import type { Bot, Room } from "@/lib/shared/types";
 import { BotForm, MemoryEditor } from "./BotForms";
@@ -242,7 +242,15 @@ function RoomInspector({ room, tab, setTab }: { room: Room; tab: InspectorTab; s
   const { state, open } = useApp();
   const members = room.memberIds.map((id) => state.bots.find((b) => b.id === id)).filter((b): b is Bot => Boolean(b));
   const running = state.summaries[`room:${room.id}`]?.running ?? [];
-  const current = tab === "settings" ? "settings" : "members";
+  const current = tab === "settings" || tab === "collaboration" ? tab : "members";
+  const [collaboration, setCollaboration] = useState<import("@/lib/shared/types").CollaborationMessage[]>([]);
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => api.collaboration(room.id).then(({ messages }) => { if (alive) setCollaboration(messages.slice(-50).reverse()); }).catch(() => {});
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [room.id]);
   return (
     <>
       <div className="flex flex-col items-center px-6 pt-2 pb-5 text-center">
@@ -255,6 +263,7 @@ function RoomInspector({ room, tab, setTab }: { room: Room; tab: InspectorTab; s
             onChange={setTab}
             tabs={[
               { value: "members", label: "Members" },
+              { value: "collaboration", label: "Collaboration" },
               { value: "settings", label: "Settings" },
             ]}
           />
@@ -285,6 +294,13 @@ function RoomInspector({ room, tab, setTab }: { room: Room; tab: InspectorTab; s
           </ul>
         )}
         {current === "settings" && <RoomForm key={JSON.stringify(room)} room={room} />}
+        {current === "collaboration" && <ol className="space-y-2">
+          {collaboration.map((message) => <li key={message.id} className="rounded-xl bg-raised p-3 text-[12px]">
+            <div className="flex items-center justify-between gap-2 text-faint"><span>{message.kind.replace(/_/g, " ")} · {state.bots.find((bot) => bot.id === message.fromAgentId)?.name ?? "Agent"}</span><span className={message.mode === "LIVE" ? "text-ok" : "text-warn"}>{message.mode}</span></div>
+            <p className="mt-1 whitespace-pre-wrap text-mute">{message.content}</p>
+          </li>)}
+          {collaboration.length === 0 && <p className="rounded-xl bg-raised px-3 py-5 text-center text-[12px] text-mute">No typed collaboration messages yet. Room handoffs and intermediate outputs will appear here.</p>}
+        </ol>}
       </div>
     </>
   );

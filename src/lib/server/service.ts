@@ -13,6 +13,7 @@ import { forgetConversation, resetBot, runTurn, runningBots, stopConversation } 
 import { messagePreview } from "@/lib/shared/preview";
 import { roomConversationId, runRoom } from "./rooms";
 import { startTaskScheduler } from "./task-engine";
+import { proposeRoom } from "./room-proposals";
 
 export { InputError };
 
@@ -47,6 +48,7 @@ const SEED_MARKER = join(DATA_DIR, ".seeded");
 async function seed() {
   if (existsSync(SEED_MARKER)) {
     await seedAdditionalAgents();
+    await seedAdditionalRooms();
     return;
   }
   const tools = { webSearch: true, memory: true, codeMode: false, browser: false, askUser: true };
@@ -102,7 +104,28 @@ async function seed() {
     responder: "auto",
     pinned: true,
   });
+  await seedAdditionalRooms();
   writeFileSync(SEED_MARKER, new Date().toISOString());
+}
+
+async function seedAdditionalRooms(): Promise<void> {
+  const rooms = await store.listRooms();
+  if (rooms.length >= 4) return;
+  const bots = await store.listBots();
+  const byCapability = (terms: RegExp) => bots.filter((bot) => terms.test(`${bot.title} ${bot.capabilities.join(" ")} ${bot.description}`)).map((bot) => bot.id);
+  const defaults = [
+    { name: "Research", topic: "Research, source checks and market intelligence", emoji: "⌕", memberIds: byCapability(/research|verification|quality|fact/i) },
+    { name: "Operations", topic: "Process design, planning and delivery", emoji: "⚙", memberIds: byCapability(/operation|planning|coordination|project/i) },
+    { name: "Business analysis", topic: "Financial and data analysis", emoji: "∑", memberIds: byCapability(/analysis|finance|statistic|spreadsheet/i) },
+  ];
+  const existingNames = new Set(rooms.map((room) => room.name.toLowerCase()));
+  for (const candidate of defaults) {
+    if (rooms.length + (await store.listRooms()).filter((room) => !existingNames.has(room.name.toLowerCase())).length >= 4) break;
+    if (existingNames.has(candidate.name.toLowerCase())) continue;
+    const memberIds = candidate.memberIds.length ? candidate.memberIds : bots.slice(0, 3).map((bot) => bot.id);
+    await createRoom({ ...candidate, memberIds, leadId: memberIds[0] ?? null, responder: "auto", pinned: false });
+    existingNames.add(candidate.name.toLowerCase());
+  }
 }
 
 async function seedAdditionalAgents(): Promise<void> {
@@ -223,11 +246,29 @@ export async function createRoom(input: RoomInput): Promise<Room> {
     id: randomUUID().slice(0, 8),
     name: clean.name.trim(),
     leadId: clean.leadId && clean.memberIds.includes(clean.leadId) ? clean.leadId : (clean.memberIds[0] ?? null),
+    workState: "active",
+    collaborationMode: clean.collaborationMode ?? "sequential",
     createdAt: new Date().toISOString(),
   };
   await store.saveRoom(room);
   publish({ type: "rooms-changed" });
   return room;
+}
+
+export async function proposeRoomFromInstruction(instruction: string): Promise<RoomInput> {
+  const cleaned = instruction.trim();
+  if (!cleaned || cleaned.length > 1000) throw new InputError("Describe the room in 1,000 characters or fewer.");
+  return proposeRoom(cleaned, await store.listBots());
+}
+
+export async function setRoomWorkState(id: string, workState: "active" | "paused"): Promise<Room> {
+  const room = await store.getRoom(id);
+  if (!room) throw new InputError("That room doesn't exist.");
+  const next: Room = { ...room, workState };
+  await store.saveRoom(next);
+  if (workState === "paused") await stopConversation(roomConversationId(id));
+  publish({ type: "rooms-changed" });
+  return next;
 }
 
 export async function updateRoom(id: string, patch: Partial<RoomInput>): Promise<Room> {
@@ -267,6 +308,7 @@ export async function sendMessage(conversationId: ConversationId, text: string):
   const room = kind === "room" ? await store.getRoom(id) : null;
   if (kind === "dm" && !bot) throw new InputError("That bot doesn't exist.");
   if (kind === "room" && !room) throw new InputError("That room doesn't exist.");
+  if (room?.workState === "paused") throw new InputError("This room is paused. Resume it before sending work.");
   if (room && room.memberIds.length === 0) throw new InputError("Add at least one bot to this room first.");
 
   const message: ChatMessage = {

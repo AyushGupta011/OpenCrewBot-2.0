@@ -1,6 +1,6 @@
 # Architecture
 
-This describes the current implementation through Phase 4. Unfinished pieces are called out explicitly.
+This describes the current implementation through Phase 5. Unfinished pieces are called out explicitly.
 
 ## Components
 
@@ -22,6 +22,9 @@ flowchart LR
   ENG --> BUS[Process-local event bus]
   BUS --> SSE[SSE endpoint]
   SSE --> UI
+  RT --> COLLAB[Typed room collaboration log]
+  RT --> ROUTER[Provider and task model router]
+  ROUTER --> MODELS[Mastra providers and OpenAI-compatible adapter]
 ```
 
 The task engine and AgentController runtime are in the same Next.js server process. `task-engine.ts` stores the scheduler on `globalThis` and starts it once from `service.boot()`. The event bus and active Mastra sessions are process-local maps. A separate worker cannot access these objects. Multiple app processes would each have independent listener and session state.
@@ -54,7 +57,7 @@ sequenceDiagram
   Engine-->>UI: Publish tasks-changed event
 ```
 
-Plan task fields include description, required capabilities, assigned agent, dependencies, approval flag and expected output. The planner retry is limited to one correction attempt after code validation fails. Mid-run replanning can change the instruction and keep, modify or cancel pending tasks; active and completed tasks are left intact. Task output aggregation uses persisted successful task outputs and reports exhausted failures rather than inventing missing results.
+Plan task fields include description, required capabilities, assigned agent, dependencies, approval flag and expected output. The planner retry is limited to one correction attempt after code validation fails. Mid-run replanning can change the instruction and keep, modify or cancel pending tasks; active and completed tasks are left intact. Plan drafts include a room proposal based on assigned agents. Task output aggregation uses persisted successful task outputs and reports exhausted failures rather than inventing missing results.
 
 ## Data and recovery
 
@@ -70,11 +73,15 @@ flowchart TB
   Model --> AgentTurn[AgentController session in process memory]
 ```
 
-Application SQLite migrations 3–10 add plans, tasks, task events, the `interrupted` status, task capability/output metadata, durable approvals and policy audit, atomic policy quota reservations, memory provenance events, and labelled analysis runs. The task event table records execution history. An app restart changes a persisted `running` task to `interrupted`; it does not replay work. Retry and Resume are explicit because a tool side effect might have happened before shutdown. Mastra active sessions do not survive a process restart.
+Application SQLite migrations 3–12 add plans, tasks, task events, the `interrupted` status, task capability/output metadata, durable approvals and policy audit, atomic policy quota reservations, memory provenance events, labelled analysis runs, typed room collaboration history and its mode label. The task event table records execution history. An app restart changes a persisted `running` task to `interrupted`; it does not replay work. Retry and Resume are explicit because a tool side effect might have happened before shutdown. Mastra active sessions do not survive a process restart.
 
 Memory is Markdown in the local data directory: individual agent files, room files, project memory, user preferences, important decisions, and per-task history. Mastra resolves a dynamic system prompt for a turn, and that callback rereads each applicable file from disk. New entries contain a what/when/why provenance block; migration 9 stores an append-only event row for each programmatic write or edit. Hand-edited Markdown is not parsed into a rigid schema, so edits remain readable on the next turn. The Memory Manager can inspect and edit each file.
 
 Skills are `skills/<slug>/SKILL.md` files, with custom skills under the local data directory. Prompts include only a short index; `load_skill` reads the full Markdown only when requested. Spreadsheet uploads go to the server-side CSV/XLSX analyzer, which computes summaries and grouped totals before storing a labelled analysis run and returning chart-ready values to the UI.
+
+Room collaboration messages have a typed kind, source and optional recipient, room, depth, timestamp and LIVE/MOCK mode. The built-in collaboration tool goes through the same policy wrapper as other built-ins. Automatic room turns cap at eight agents and 48,000 accumulated response characters, detect repeated recipients, and cap handoffs at two. The cap is a character-budget proxy. Pausing aborts the conversation; a durable queue for restart recovery is not implemented.
+
+The model router classifies a message as research, coding, analysis or general. Optional environment routes select a provider:model id for the first three categories. Mastra receives a dynamic model list and tries configured fallback models when a provider call fails. Nebius, OpenAI, Anthropic and Google use Mastra's installed router. OpenAI-compatible models use the SDK adapter configured by environment values. Each new chat message stores its model mode. Integration status is LIVE only when the policy audit contains a completed tool action for that connector.
 
 ## Tools and permissions
 
@@ -82,7 +89,7 @@ The runtime creates built-in, MCP and Composio tools for each agent and wraps th
 
 ## Integrations and model status
 
-Nebius Token Factory is the only model provider wired into live agent calls. Without `NEBIUS_API_KEY`, the app uses its scripted mock model. Tavily, Browserbase, Composio and MCP clients are conditional code paths; no live connection was verified in this workspace. See `docs/LIVE_VS_MOCK.md`. There is no local OpenAI-compatible endpoint, task routing, fallback provider, or plan-level cost accounting.
+Nebius Token Factory, OpenAI, Anthropic and Google model ids use Mastra's provider router when their key is set. OpenAI-compatible endpoints use the AI SDK adapter. Without a selected provider credential or a configured fallback, the runtime uses its scripted mock model. Tavily, Browserbase, Composio and MCP clients are conditional; none had credentials in this workspace. See `docs/LIVE_VS_MOCK.md`. Route rules are environment-only and plan-level cost accounting is missing.
 
 ## Task execution flow
 

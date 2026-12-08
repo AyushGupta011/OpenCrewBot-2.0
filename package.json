@@ -8,9 +8,11 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --experimental-loader ./tests/ts-loader.mjs --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs tests/planner.test.mjs tests/mock-flow.test.mjs tests/policy-gate.test.mjs tests/credentials.test.mjs tests/memory.test.mjs tests/data-analysis.test.mjs tests/skills.test.mjs"
+    "verify:integrations": "node --env-file-if-exists=.env scripts/verify-integrations.mjs",
+    "test": "node --experimental-strip-types --experimental-loader ./tests/ts-loader.mjs --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs tests/planner.test.mjs tests/mock-flow.test.mjs tests/policy-gate.test.mjs tests/credentials.test.mjs tests/memory.test.mjs tests/data-analysis.test.mjs tests/skills.test.mjs tests/model-routing.test.mjs tests/room-proposals.test.mjs"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "2.0.62",
     "@composio/core": "^0.23.0",
     "@composio/mastra": "^0.10.5",
     "@libsql/client": "^0.18.0",

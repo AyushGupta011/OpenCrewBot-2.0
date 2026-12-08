@@ -6,6 +6,8 @@ import { createTavilyCrawlTool, createTavilyExtractTool, createTavilySearchTool 
 import { QuickJsCodeModeTransport } from "@mastra/quickjs";
 import { z } from "zod";
 import type { Bot, Source } from "@/lib/shared/types";
+import type { CollaborationKind } from "@/lib/shared/types";
+import { randomUUID } from "node:crypto";
 import { editMemory } from "./memory-files";
 import { publish } from "./bus";
 import { keys } from "./config";
@@ -14,6 +16,8 @@ import { classifyToolCategory, gateTools } from "./policy-gate";
 import { appendScopedMemory, type MemoryScope } from "./scoped-memory";
 import { loadSkill } from "./skills";
 import { analyzeSpreadsheet } from "./data-analysis";
+import { appendCollaborationMessage, getRoom, listCollaborationMessages } from "./db";
+import { modelChain, selectModelId } from "./model-routing";
 
 export const CODE_MODE_TOOL = "execute_typescript";
 
@@ -98,6 +102,31 @@ export function buildTools(bot: Bot): BotToolset {
     inputSchema: z.object({ fileName: z.string().min(1).max(120), contentBase64: z.string().min(1).max(7_000_000), groupBy: z.string().optional(), valueColumn: z.string().optional() }),
     execute: async (input) => ({ mode: "LIVE", ...(await analyzeSpreadsheet(input)) }),
   });
+  tools.collaboration_message = createTool({
+    id: "collaboration_message",
+    description: "In a room only, exchange a typed intermediate message with the room team: delegate, ask, share_research, challenge, verify, or intermediate_output. This stays inside the local room and is added to its collaboration history.",
+    inputSchema: z.object({ kind: z.enum(["delegate", "ask", "share_research", "challenge", "verify", "intermediate_output"]), content: z.string().trim().min(1).max(12_000), toAgentId: z.string().optional(), depth: z.number().int().min(0).max(2).default(0) }),
+    execute: async ({ kind, content, toAgentId, depth }, context) => {
+      const rawContext = context as { agent?: { threadId?: string }; requestContext?: { get(key: string): unknown } } | undefined;
+      const threadId = rawContext?.agent?.threadId ?? "";
+      if (!threadId.startsWith("room:")) throw new Error("Typed collaboration messages are available only inside a room.");
+      const roomId = threadId.split(":")[1];
+      const room = await getRoom(roomId);
+      if (!room) throw new Error("The room no longer exists.");
+      if (toAgentId && !room.memberIds.includes(toAgentId)) throw new Error("The recipient must be a member of this room.");
+      const previous = await listCollaborationMessages(roomId, 500);
+      if (kind === "delegate" && previous.some((message) => message.fromAgentId === bot.id && message.toAgentId === toAgentId && message.content.trim().toLowerCase() === content.toLowerCase())) {
+        throw new Error("This agent has already made the same delegation in this room.");
+      }
+      if (kind === "delegate" && depth > 2) throw new Error("Delegation depth is limited to two hops.");
+      const route = rawContext?.requestContext?.get("opencrewbot:taskKind");
+      const taskKind = route === "research" || route === "coding" || route === "analysis" ? route : "general";
+      const mode = modelChain(selectModelId(bot.model, taskKind)).length ? "LIVE" : "MOCK";
+      await appendCollaborationMessage({ id: randomUUID(), roomId, fromAgentId: bot.id, toAgentId, kind: kind as CollaborationKind, content, depth, mode, createdAt: new Date().toISOString() });
+      return { saved: true, mode, roomId, kind };
+    },
+  });
+  capabilities.push("Exchange typed room collaboration messages with collaboration_message (delegate, ask, share research, challenge, verify, or intermediate output). The tool requires a current room and only accepts its members.");
   capabilities.push("Analyze supplied .csv and .xlsx files with analyze_spreadsheet. Counts, statistics and grouped values are computed from the file data on the server.");
 
   if (bot.tools.webSearch && keys.tavily()) {

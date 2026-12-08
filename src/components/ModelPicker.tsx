@@ -157,7 +157,7 @@ function ModelDialog({ value, onPick, onClose }: { value: string; onPick: (id: s
                   <span className="min-w-0 flex-1">
                     <span className={clsx("block truncate text-[14px]", selected ? "text-[#8db4ff]" : "text-ink")}>{m.label}</span>
                     <span className="mt-0.5 block truncate text-[12px] text-faint">
-                      {[m.provider, `${formatContext(m.context)} context`, m.vision && "vision", m.reasoning && "reasoning", !m.tools && "no tools"].filter(Boolean).join(" · ")}
+                      {[m.live ? "LIVE" : "MOCK", m.provider, `${formatContext(m.context)} context`, m.vision && "vision", m.reasoning && "reasoning", !m.tools && "no tools"].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <span className="shrink-0 text-right text-[12px] text-mute tabular-nums">
@@ -175,8 +175,8 @@ function ModelDialog({ value, onPick, onClose }: { value: string; onPick: (id: s
       <p className="mt-4 flex items-start gap-1.5 text-[12px] leading-snug text-faint">
         <Sparkles size={13} className="mt-px shrink-0" />
         <span>
-          {live ? `Live from Nebius Token Factory. Prices are $ in / out per 1M tokens. ` : "Built-in list. Add NEBIUS_API_KEY for the live catalog. "}
-          Auto routing, where Jev picks a model per message, is coming soon.
+          {live ? "Configured providers are marked LIVE; models without credentials are MOCK. " : "All listed providers are currently MOCK until their credentials are configured. "}
+          Task routes and model fallback can be set in .env; local OpenAI-compatible URLs are supported.
         </span>
       </p>
     </Drawer>

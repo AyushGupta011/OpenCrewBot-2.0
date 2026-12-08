@@ -57,6 +57,22 @@ export interface Room {
   leadId: string | null;
   responder: RoomResponder;
   pinned: boolean;
+  workState?: "active" | "paused";
+  collaborationMode?: "parallel" | "sequential";
+  createdAt: string;
+}
+
+export type CollaborationKind = "delegate" | "ask" | "share_research" | "challenge" | "verify" | "intermediate_output";
+export interface CollaborationMessage {
+  id: string;
+  roomId: string;
+  planId?: string;
+  fromAgentId: string;
+  toAgentId?: string;
+  kind: CollaborationKind;
+  content: string;
+  depth: number;
+  mode: "LIVE" | "MOCK";
   createdAt: string;
 }
 
@@ -156,6 +172,7 @@ export interface ChatMessage {
   status: MessageStatus;
   parts: Part[];
   model?: string;
+  mode?: "LIVE" | "MOCK";
   usage?: { input: number; output: number; costUsd: number | null };
   route?: RouteNote;
   error?: string;
@@ -183,7 +200,7 @@ export interface ModelOption {
 
 export interface AppStatus {
   mock: boolean;
-  keys: { nebius: boolean; tavily: boolean; jev: boolean; browserbase: boolean; composio: boolean };
+  keys: { nebius: boolean; openai: boolean; anthropic: boolean; google: boolean; openaiCompatible: boolean; tavily: boolean; jev: boolean; browserbase: boolean; composio: boolean };
   dataDir: string;
 }
 
@@ -220,6 +237,7 @@ export interface McpServer {
 export interface ConnectionsState {
   composio: { enabled: boolean; apps: ComposioApp[]; error?: string };
   mcpServers: McpServer[];
+  integrations?: { id: string; name: string; kind: "composio" | "mcp" | "builtin"; mode: "LIVE" | "MOCK"; evidence: string }[];
 }
 
 /** Something a bot can be given access to. */

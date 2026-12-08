@@ -11,10 +11,12 @@ import { BotAvatar, Button, Drawer, Field, Segmented, inputClass } from "./ui";
 export function RoomForm({ room, onDone }: { room?: Room; onDone?: (room: Room) => void }) {
   const { state, open, toast } = useApp();
   const [initial, setInitial] = useState<RoomInput>(() =>
-    room ? { ...room } : { name: "", topic: "", emoji: "", memberIds: [], leadId: null, responder: "auto", pinned: false },
+    room ? { ...room } : { name: "", topic: "", emoji: "", memberIds: [], leadId: null, responder: "auto", pinned: false, collaborationMode: "sequential" },
   );
   const [form, setForm] = useState<RoomInput>(initial);
   const [saving, setSaving] = useState(false);
+  const [natural, setNatural] = useState("");
+  const [suggesting, setSuggesting] = useState(false);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const set = <K extends keyof RoomInput>(k: K, v: RoomInput[K]) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -55,11 +57,30 @@ export function RoomForm({ room, onDone }: { room?: Room; onDone?: (room: Room) 
     }
   };
 
+  const suggest = async () => {
+    setSuggesting(true);
+    try {
+      const { proposal } = await api.proposeRoom(natural);
+      setForm(proposal);
+      toast(`Room proposal matched ${proposal.memberIds.length} agents by capability. Review and create it.`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "Couldn't propose a room.");
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
   const members = state.bots.filter((b) => form.memberIds.includes(b.id));
 
   return (
     <div className="flex flex-col">
       <div className="space-y-5">
+        {!room && <div className="space-y-2 rounded-2xl bg-raised p-3">
+          <Field label="Describe the room in plain language">
+            <textarea className={inputClass + " min-h-16 resize-y"} value={natural} onChange={(e) => setNatural(e.target.value)} placeholder="Create a launch room for market research, operations and writing." />
+          </Field>
+          <Button variant="secondary" size="sm" disabled={suggesting || !natural.trim()} onClick={() => void suggest()}>{suggesting ? "Matching capabilities…" : "Suggest members"}</Button>
+        </div>}
         <Field label="Name">
           <input className={inputClass} value={form.name} maxLength={40} onChange={(e) => set("name", e.target.value)} placeholder="Launch crew" />
         </Field>
@@ -113,6 +134,9 @@ export function RoomForm({ room, onDone }: { room?: Room; onDone?: (room: Room) 
             ]}
           />
         </Field>
+        <Field label="How selected members collaborate" hint="Parallel starts the selected responders together. Handoffs always follow sequentially and are capped at two hops.">
+          <Segmented value={form.collaborationMode ?? "sequential"} onChange={(v) => set("collaborationMode", v)} options={[{ value: "sequential", label: "Sequential" }, { value: "parallel", label: "Parallel" }]} />
+        </Field>
 
         {members.length > 0 && (
           <Field label="Lead" hint="Answers when routing is unsure, and in Lead mode.">
@@ -128,6 +152,9 @@ export function RoomForm({ room, onDone }: { room?: Room; onDone?: (room: Room) 
 
         {room && (
           <div className="pt-2">
+            <Button variant="secondary" size="sm" onClick={() => void api.setRoomState(room.id, room.workState === "paused" ? "active" : "paused").then(() => toast(room.workState === "paused" ? "Room resumed." : "Room paused.")).catch((error) => toast(error instanceof Error ? error.message : "Couldn't change room state."))}>
+              {room.workState === "paused" ? "Resume room" : "Pause room"}
+            </Button>
             <Button variant="danger" size="sm" onClick={remove}>
               Delete room
             </Button>

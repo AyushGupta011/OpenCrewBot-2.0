@@ -19,7 +19,7 @@ test("versioned migrations preserve legacy data, task history and foreign keys",
       encoding: "utf8",
       windowsHide: true,
     });
-    assert.match(output, /schema version 10 includes audit, memory provenance and labelled analysis runs/);
+    assert.match(output, /schema version 12 includes audit, memory, labelled analysis and typed collaboration history/);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }
