@@ -13,9 +13,10 @@ import { NewRoomDrawer } from "./RoomForms";
 import { SettingsPanel } from "./SettingsPanel";
 import { ConnectionsPanel } from "./ConnectionsPanel";
 import { TasksPanel } from "./TasksPanel";
+import { ApprovalsPanel } from "./ApprovalsPanel";
 
 /** Modal sheets. Editing an existing bot or room happens in the inspector instead. */
-export type Panel = { kind: "new-bot" } | { kind: "new-room" } | { kind: "settings" } | { kind: "connections" } | { kind: "tasks" } | null;
+export type Panel = { kind: "new-bot" } | { kind: "new-room" } | { kind: "settings" } | { kind: "connections" } | { kind: "tasks" } | { kind: "approvals" } | null;
 
 /** Bots use details/memory/browser; rooms use members/settings. */
 export type InspectorTab = "details" | "memory" | "browser" | "members" | "settings";
@@ -231,6 +232,7 @@ export function OpenCrewBotApp() {
       {panel?.kind === "settings" && <SettingsPanel onClose={() => setPanel(null)} />}
       {panel?.kind === "connections" && <ConnectionsPanel onClose={() => setPanel(null)} />}
       {panel?.kind === "tasks" && <TasksPanel onClose={() => setPanel(null)} />}
+      {panel?.kind === "approvals" && <ApprovalsPanel onClose={() => setPanel(null)} />}
       {toastText && (
         <div
           role="status"

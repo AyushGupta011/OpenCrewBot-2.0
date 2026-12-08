@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-test("migration 4 preserves legacy data, task history and foreign keys", () => {
+test("versioned migrations preserve legacy data, task history and foreign keys", () => {
   const dataDir = mkdtempSync(join(tmpdir(), "opencrewbot-migration-test-"));
   try {
     const output = execFileSync(process.execPath, [
@@ -19,7 +19,7 @@ test("migration 4 preserves legacy data, task history and foreign keys", () => {
       encoding: "utf8",
       windowsHide: true,
     });
-    assert.match(output, /legacy bot, running task, event history and foreign keys preserved/);
+    assert.match(output, /schema version 8 includes durable approvals, actor audit and atomic action limits/);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }

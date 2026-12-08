@@ -7,6 +7,7 @@ import type { ToolsInput } from "@mastra/core/agent";
 import type { McpServer } from "@/lib/shared/types";
 import { getSetting, setSetting } from "./db";
 import { InputError } from "./errors";
+import { decryptSecret, encryptSecret, isEncryptedSecret } from "./credentials";
 
 interface StoredServer {
   id: string;
@@ -21,7 +22,27 @@ interface StoredServer {
 const KEY = "mcp.servers";
 
 async function stored(): Promise<StoredServer[]> {
-  return (await getSetting<StoredServer[]>(KEY)) ?? [];
+  const rows = (await getSetting<StoredServer[]>(KEY)) ?? [];
+  let migrate = false;
+  const decoded = rows.map((server) => {
+    const token = server.token ? (isEncryptedSecret(server.token) ? decryptSecret(server.token) : (migrate = true, server.token)) : undefined;
+    const headers = Object.fromEntries(Object.entries(server.headers ?? {}).map(([name, value]) => {
+      if (!isEncryptedSecret(value)) migrate = true;
+      return [name, isEncryptedSecret(value) ? decryptSecret(value) : value];
+    }));
+    return { ...server, token, headers };
+  });
+  if (migrate) await persist(decoded);
+  return decoded;
+}
+
+async function persist(servers: StoredServer[]): Promise<void> {
+  const encoded = servers.map((server) => ({
+    ...server,
+    token: server.token ? (isEncryptedSecret(server.token) ? server.token : encryptSecret(server.token)) : undefined,
+    headers: Object.fromEntries(Object.entries(server.headers ?? {}).map(([name, value]) => [name, isEncryptedSecret(value) ? value : encryptSecret(value)])),
+  }));
+  await setSetting(KEY, encoded);
 }
 
 function toPublic(s: StoredServer): McpServer {
@@ -59,15 +80,12 @@ export async function addServer(input: { name: string; url: string; token?: stri
     token: input.token?.trim() || undefined,
     headers: Object.fromEntries(Object.entries(input.headers ?? {}).filter(([k, v]) => k.trim() && v.trim())),
   };
-  await setSetting(KEY, [...(await stored()), server]);
+  await persist([...(await stored()), server]);
   return toPublic(server);
 }
 
 export async function removeServer(id: string): Promise<void> {
-  await setSetting(
-    KEY,
-    (await stored()).filter((s) => s.id !== id),
-  );
+  await persist((await stored()).filter((s) => s.id !== id));
 }
 
 function clientFor(servers: StoredServer[], id: string): MCPClient {

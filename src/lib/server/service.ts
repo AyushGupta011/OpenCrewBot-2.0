@@ -141,6 +141,15 @@ function validateBot(input: Partial<BotInput>) {
   if (input.instructions && input.instructions.length > 8000) throw new InputError("Instructions are limited to 8,000 characters.");
   if (input.capabilities && (input.capabilities.length > 20 || input.capabilities.some((capability) => !capability.trim() || capability.length > 80))) throw new InputError("Capabilities must be 1 to 80 characters each, with at most 20 entries.");
   if (input.expectedOutputFormat && input.expectedOutputFormat.length > 1000) throw new InputError("Expected output instructions are limited to 1,000 characters.");
+  if (input.policy) {
+    if (input.policy.allowedTools.length > 100 || input.policy.allowedDomains.length > 100) throw new InputError("Policy allowlists are limited to 100 entries each.");
+    if (!Number.isInteger(input.policy.maxActionsPerDay) || input.policy.maxActionsPerDay < 0 || input.policy.maxActionsPerDay > 100_000) throw new InputError("Daily action limit must be between 0 and 100,000; zero means unlimited.");
+    if (input.policy.level === "controlled" && input.policy.allowedTools.length === 0) throw new InputError("Controlled access needs at least one allowed tool.");
+    for (const domain of input.policy.allowedDomains) {
+      try { const url = new URL(`https://${domain}`); if (url.hostname !== domain.replace(/^www\./, "")) throw new Error(); }
+      catch { throw new InputError(`Invalid allowed domain: ${domain}`); }
+    }
+  }
 }
 
 export async function createBot(input: BotInput): Promise<Bot> {
@@ -152,6 +161,7 @@ export async function createBot(input: BotInput): Promise<Bot> {
     connections: input.connections ?? [],
     capabilities: input.capabilities?.map((capability) => capability.trim()) ?? [input.title.trim().toLowerCase()].filter(Boolean),
     expectedOutputFormat: input.expectedOutputFormat?.trim() || "Answer with a concise result and state important uncertainty.",
+    policy: input.policy ?? { level: input.approval === "full" ? "full" : "ask", allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 },
     handle: await uniqueHandle(input.handle || input.name),
     createdAt: new Date().toISOString(),
   };
@@ -171,6 +181,7 @@ export async function updateBot(id: string, patch: Partial<BotInput>): Promise<B
     id: bot.id,
     createdAt: bot.createdAt,
     tools: { ...bot.tools, ...(patch.tools ?? {}) },
+    policy: patch.policy ? { ...bot.policy, ...patch.policy } : bot.policy,
     handle: patch.handle !== undefined || patch.name !== undefined ? await uniqueHandle(patch.handle || patch.name || bot.handle, id) : bot.handle,
   };
   await store.saveBot(next);

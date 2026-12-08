@@ -56,6 +56,8 @@ export const api = {
   send: (id: ConversationId, text: string) => call<{ message: ChatMessage }>(`${conv(id)}/messages`, { method: "POST", json: { text } }),
   approve: (id: ConversationId, botId: string, toolCallId: string, approve: boolean) =>
     call(`${conv(id)}/approval`, { method: "POST", json: { botId, toolCallId, approve } }),
+    approvals: () => call<{ approvals: { toolCallId: string; conversationId: string; botId: string; toolName: string; actionPreview: string; status: string; createdAt: string }[]; audit: { id: string; botId: string; toolName: string; actor: string; decision: string; result: string; createdAt: string }[] }>("/api/approvals"),
+    decideApproval: (input: { conversationId: string; botId: string; toolCallId: string; approve: boolean }) => call("/api/approvals", { method: "POST", json: input }),
   answer: (id: ConversationId, botId: string, toolCallId: string, answer: string) =>
     call(`${conv(id)}/answer`, { method: "POST", json: { botId, toolCallId, answer } }),
   stop: (id: ConversationId) => call(`${conv(id)}/stop`, { method: "POST" }),

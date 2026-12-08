@@ -18,6 +18,7 @@ export const AgentSpecSchema = z.object({
   }),
   expectedOutputFormat: z.string().trim().min(1).max(1000),
   approval: z.enum(["ask", "full"]),
+  policy: z.object({ level: z.enum(["ask", "controlled", "full"]), allowedTools: z.array(z.string().trim().min(1).max(100)).max(100), allowedDomains: z.array(z.string().trim().min(1).max(253)).max(100), maxActionsPerDay: z.number().int().min(0).max(100_000) }),
 });
 
 export type AgentSpec = z.infer<typeof AgentSpecSchema>;
@@ -34,6 +35,7 @@ function mockSpec(instruction: string, model: string): AgentSpec {
     tools: { webSearch: false, memory: true, codeMode: false, browser: false, askUser: true },
     expectedOutputFormat: "Answer with a concise result and state important uncertainty.",
     approval: "ask",
+    policy: { level: "ask", allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 },
   };
 }
 

@@ -24,6 +24,7 @@ function blankBot(defaultModel: string): BotInput {
     model: defaultModel,
     tools: { webSearch: true, memory: true, codeMode: false, browser: false, askUser: true },
     approval: "ask",
+    policy: { level: "ask", allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 },
     pinned: false,
   };
 }
@@ -214,14 +215,26 @@ export function BotForm({ bot, onDone }: { bot?: Bot; onDone?: (bot: Bot) => voi
 
         <Field label="Approval">
           <Segmented
-            value={form.approval}
-            onChange={(v) => set("approval", v)}
+            value={form.policy?.level ?? (form.approval === "full" ? "full" : "ask")}
+            onChange={(v) => setForm((current) => ({ ...current, approval: v === "full" ? "full" : "ask", policy: { ...(current.policy ?? { allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 }), level: v as "ask" | "controlled" | "full" } }))}
             options={[
-              { value: "ask", label: "Ask first", hint: "Browser actions wait for your OK." },
+              { value: "ask", label: "Ask first", hint: "Every non-read action requires your approval." },
+              { value: "controlled", label: "Controlled", hint: "Only allowlisted tools and domains run, within the daily limit." },
               { value: "full", label: "Full access", hint: "Acts without asking." },
             ]}
           />
         </Field>
+        {form.policy?.level === "controlled" && <div className="space-y-3 rounded-xl border border-line p-3">
+          <Field label="Allowed tool names" hint="Comma-separated exact tool ids, for example web_search, memory_add, COMPOSIO_MULTI_EXECUTE_TOOL.">
+            <input className={inputClass} value={form.policy.allowedTools.join(", ")} onChange={(event) => setForm((current) => ({ ...current, policy: { ...(current.policy ?? { level: "controlled", allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 }), allowedTools: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) } }))} />
+          </Field>
+          <Field label="Allowed domains" hint="Optional, comma-separated domains. Subdomains are included. A tool with a URL is rejected when its host is outside this list.">
+            <input className={inputClass} value={form.policy.allowedDomains.join(", ")} onChange={(event) => setForm((current) => ({ ...current, policy: { ...(current.policy ?? { level: "controlled", allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 }), allowedDomains: event.target.value.split(",").map((item) => item.trim()).filter(Boolean) } }))} />
+          </Field>
+          <Field label="Maximum actions per 24 hours" hint="Zero means no numeric cap.">
+            <input type="number" min={0} max={100000} className={inputClass} value={form.policy.maxActionsPerDay} onChange={(event) => setForm((current) => ({ ...current, policy: { ...(current.policy ?? { level: "controlled", allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 }), maxActionsPerDay: Number(event.target.value) } }))} />
+          </Field>
+        </div>}
 
         {bot && (
           <div className="pt-2">

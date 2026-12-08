@@ -72,7 +72,7 @@ function ToolChip({ message, part }: { message: ChatMessage; part: ToolPart }) {
   const { state, open: openConversation, setInspector } = useApp();
   const [open, setOpen] = useState(false);
   const waiting = part.status === "awaiting-approval";
-  const expandable = Boolean(part.preview || part.sources?.length);
+  const expandable = Boolean(part.preview || part.sources?.length || part.actionPreview);
   const canWatch = part.name.startsWith("browser_") && message.botId && state.liveViews[message.botId] && message.status === "streaming";
 
   const watch = () => {
@@ -116,10 +116,12 @@ function ToolChip({ message, part }: { message: ChatMessage; part: ToolPart }) {
       </button>
       {open && (
         <div className="space-y-2 border-t border-line px-3.5 py-2.5">
+          {part.actionPreview && <pre className="whitespace-pre-wrap break-words text-[12px] leading-relaxed text-mute">{part.actionPreview}</pre>}
           {part.preview && <p className="text-[12.5px] leading-relaxed whitespace-pre-wrap text-mute">{part.preview}</p>}
           {part.sources && <SourceList sources={part.sources} />}
         </div>
       )}
+      {waiting && part.actionPreview && <pre className="border-t border-warn/20 px-3.5 py-2.5 whitespace-pre-wrap break-words text-[12px] leading-relaxed text-mute">{part.actionPreview}</pre>}
       {waiting && message.status === "streaming" && <ApprovalButtons message={message} part={part} />}
     </div>
   );

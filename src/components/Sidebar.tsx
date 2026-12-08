@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ListTodo, MoreHorizontal, PanelLeft, Pin, Plug, Plus, Search, Settings, X } from "lucide-react";
+import { ListTodo, MoreHorizontal, PanelLeft, Pin, Plug, Plus, Search, Settings, ShieldCheck, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { timeLabel } from "@/lib/client/format";
@@ -192,6 +192,9 @@ function SidebarFooter() {
       </a>
       <IconButton label="Tasks" onClick={() => setPanel({ kind: "tasks" })} className="ml-auto">
         <ListTodo size={18} />
+      </IconButton>
+      <IconButton label="Approval centre" onClick={() => setPanel({ kind: "approvals" })}>
+        <ShieldCheck size={18} />
       </IconButton>
       <IconButton label="Connections" onClick={() => setPanel({ kind: "connections" })}>
         <Plug size={18} />

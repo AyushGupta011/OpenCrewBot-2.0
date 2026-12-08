@@ -28,11 +28,21 @@ Task completion currently assembles successful outputs deterministically under t
 
 ## Test runner
 
-Use Node.js's built-in `node:test` runner. It is part of the installed Node.js runtime (v22.14.0), so it adds no package dependency. Node.js is distributed under the MIT license; the runner can exercise the isolated TypeScript scheduler module with Node's TypeScript type stripping. The package script is `node --experimental-strip-types --test`.
+Use Node.js's built-in `node:test` runner. It is part of the installed Node.js runtime (v22.14.0), so it adds no package dependency. Node.js is distributed under the MIT license; the runner exercises TypeScript modules with Node's TypeScript type stripping and the test-only loader in `tests/ts-loader.mjs`. Run the suite with `pnpm.cmd test`.
 
 ## Versioned SQLite migrations
 
-Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows. Migration 5 adds task capability and expected-output columns with safe defaults. The disposable legacy database test checks preservation of existing rows, foreign keys, task history and the new columns.
+Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows. Migration 5 adds task capability and expected-output columns with safe defaults. Migration 6 adds durable approvals and policy audit, migration 7 adds atomic action-limit reservations, and migration 8 records the audit actor. The disposable legacy database test checks preservation of existing rows, foreign keys, task history, policy tables and new columns.
+
+## Phase 3 policy gate
+
+Tool specs from built-in tools, MCP servers and Composio are wrapped before they reach the agent. The browser controller exposes a separate tool surface, so its `getTools()` output is wrapped too. The policy gate owns Ask First approvals, action previews with credential fields redacted, controlled tool/domain limits, and execution audit records. Mastra session permissions remain as a second control for Ask First; the policy gate is still checked by the wrapped executor after approval.
+
+Controlled Access action limits use a SQLite insert-select reservation instead of a count followed by an insert. Simultaneous actions compete for the same durable quota, and attempted authorized actions count even if the tool later fails. This prevents parallel calls and repeated failing calls from bypassing the cap.
+
+The approval centre is available in the existing app shell. Approval rows are stored before the UI shows their preview and survive process restart. Audit rows identify the agent or local user as the actor. The product has one local owner and no account system, so “user” is the only human actor available in this deployment model.
+
+MCP bearer tokens and all configured headers are encrypted with AES-256-GCM using a key derived from `OPENCREWBOT_ENCRYPTION_KEY`. Existing plaintext MCP settings migrate on read when that key is configured. The key must be supplied outside source control and remain stable; a wrong key prevents decryption. Composio OAuth credentials stay with Composio, not in this database. Browser automation is denied in Controlled Access because the current browser API cannot prove every click remains on an allowed domain; Ask First and Full Access still pass through the central wrapper.
 
 ## Sources checked
 

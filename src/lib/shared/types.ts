@@ -1,6 +1,13 @@
 // Types shared by the server and the browser. Everything here is plain JSON.
 
 export type ApprovalMode = "ask" | "full";
+export type PermissionLevel = "ask" | "controlled" | "full";
+export interface BotPolicy {
+  level: PermissionLevel;
+  allowedTools: string[];
+  allowedDomains: string[];
+  maxActionsPerDay: number;
+}
 
 export interface BotTools {
   /** Tavily search, extract and crawl. */
@@ -32,11 +39,12 @@ export interface Bot {
   /** Connection ids this bot may use: `composio:<toolkit>` or `mcp:<serverId>`. */
   connections: string[];
   approval: ApprovalMode;
+  policy: BotPolicy;
   pinned: boolean;
   createdAt: string;
 }
 
-export type BotInput = Omit<Bot, "id" | "createdAt" | "handle" | "connections" | "capabilities" | "expectedOutputFormat"> & { handle?: string; connections?: string[]; capabilities?: string[]; expectedOutputFormat?: string };
+export type BotInput = Omit<Bot, "id" | "createdAt" | "handle" | "connections" | "capabilities" | "expectedOutputFormat" | "policy"> & { handle?: string; connections?: string[]; capabilities?: string[]; expectedOutputFormat?: string; policy?: BotPolicy };
 
 export type RoomResponder = "auto" | "lead" | "everyone";
 
@@ -119,6 +127,7 @@ export type Part =
       name: string;
       label: string;
       detail?: string;
+      actionPreview?: string;
       status: ToolStatus;
       preview?: string;
       sources?: Source[];

@@ -1,0 +1,27 @@
+Phase 3 policy gate checks
+Date: 2026-12-09 (Asia/Calcutta)
+
+Commands and requests run
+- pnpm.cmd exec tsc --noEmit
+- pnpm.cmd lint
+- pnpm.cmd test
+- GET http://127.0.0.1:3000/api/bootstrap
+- GET http://127.0.0.1:3000/api/approvals
+
+Results
+- TypeScript: exit 0.
+- ESLint: exit 0; four existing warnings remain in .github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs.
+- Tests: 19 passed, 0 failed.
+- Bootstrap and approvals routes both returned HTTP 200 in the running local app; zero approval rows and zero audit rows were pending before the smoke check.
+
+Policy tests
+- An Ask First memory write without a matching approval rejects before its executor runs; the test asserts the side-effect counter remains zero.
+- The registered tool wrapper itself is invoked directly and rejects the same action, demonstrating the wrapper cannot be bypassed by calling its executor.
+- Controlled Access rejects an unapproved search domain, permits an allowlisted domain, and blocks a second action at the configured daily cap.
+- Two simultaneous Controlled Access calls compete for one SQLite quota reservation; exactly one executor runs.
+- A successful approved memory write updates its durable approval row to executed and is present in the audit history.
+- Action previews preserve the submitted non-secret fields and redact credential-shaped fields.
+- The credential test verifies MCP tokens and headers are ciphertext in SQLite and legacy plaintext settings migrate when a key is configured.
+- Migration test starts from a legacy schema and confirms existing bot, running task and event rows remain while migrations through version 8 add approval, audit actor and quota reservation tables.
+
+Controlled Access blocks Browserbase browser tools. The active page can change after navigation, so the current browser tool surface cannot enforce an allowlisted domain for every click. Ask First and Full Access remain available through the wrapped browser tool executor. The app has one local owner and no multi-user identity provider.

@@ -8,7 +8,7 @@ import type { PlanRecord, TaskRecord } from "./task-engine-core";
 import type { PlanStatus, TaskStatus } from "@/lib/shared/types";
 
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 8;
 const LEGACY_SCHEMA_VERSION = 2;
 
 async function open(): Promise<Client> {
@@ -140,6 +140,51 @@ async function open(): Promise<Client> {
       "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (5, datetime('now'))",
     ], "write");
   }
+  if (version < 6) {
+    await client.batch([
+      `CREATE TABLE IF NOT EXISTS policy_approvals (
+        tool_call_id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        bot_id TEXT NOT NULL,
+        tool_name TEXT NOT NULL,
+        action_preview TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pending','approved','rejected','executed','failed')),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX IF NOT EXISTS policy_approvals_by_status ON policy_approvals (status, created_at)",
+      `CREATE TABLE IF NOT EXISTS policy_audit (
+        id TEXT PRIMARY KEY,
+        approval_id TEXT,
+        bot_id TEXT NOT NULL,
+        conversation_id TEXT,
+        tool_name TEXT NOT NULL,
+        decision TEXT NOT NULL,
+        result TEXT NOT NULL,
+        details TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX IF NOT EXISTS policy_audit_by_bot ON policy_audit (bot_id, created_at)",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (6, datetime('now'))",
+    ], "write");
+  }
+  if (version < 7) {
+    await client.batch([
+      `CREATE TABLE policy_action_reservations (
+        id TEXT PRIMARY KEY,
+        bot_id TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX policy_action_reservations_by_bot ON policy_action_reservations (bot_id, created_at)",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (7, datetime('now'))",
+    ], "write");
+  }
+  if (version < 8) {
+    await client.batch([
+      "ALTER TABLE policy_audit ADD COLUMN actor TEXT NOT NULL DEFAULT 'agent'",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (8, datetime('now'))",
+    ], "write");
+  }
   return client;
 }
 
@@ -166,7 +211,7 @@ export async function setSetting(key: string, value: unknown): Promise<void> {
 }
 
 function normalizeBot(raw: Bot): Bot {
-  return { ...raw, connections: raw.connections ?? [], capabilities: raw.capabilities ?? [raw.title.toLowerCase()].filter(Boolean), expectedOutputFormat: raw.expectedOutputFormat ?? "Answer with a concise result and state important uncertainty." };
+  return { ...raw, connections: raw.connections ?? [], capabilities: raw.capabilities ?? [raw.title.toLowerCase()].filter(Boolean), expectedOutputFormat: raw.expectedOutputFormat ?? "Answer with a concise result and state important uncertainty.", policy: raw.policy ?? { level: raw.approval === "full" ? "full" : "ask", allowedTools: [], allowedDomains: [], maxActionsPerDay: 0 } };
 }
 
 export async function listBots(): Promise<Bot[]> {
@@ -480,4 +525,56 @@ export async function getPlanDetails(id: string): Promise<{ plan: PlanRecord; ta
   if (!plan) return null;
   const [tasks, events] = await Promise.all([listTasks(id), listTaskEvents(id)]);
   return { plan, tasks, events };
+}
+
+export interface PolicyApprovalRow {
+  toolCallId: string; conversationId: string; botId: string; toolName: string; actionPreview: string;
+  status: "pending" | "approved" | "rejected" | "executed" | "failed"; createdAt: string; updatedAt: string;
+}
+
+function mapPolicyApproval(row: Row): PolicyApprovalRow {
+  return { toolCallId: String(row.tool_call_id), conversationId: String(row.conversation_id), botId: String(row.bot_id), toolName: String(row.tool_name), actionPreview: String(row.action_preview), status: String(row.status) as PolicyApprovalRow["status"], createdAt: String(row.created_at), updatedAt: String(row.updated_at) };
+}
+
+export async function createPolicyApproval(row: Omit<PolicyApprovalRow, "status" | "createdAt" | "updatedAt">): Promise<void> {
+  const now = new Date().toISOString();
+  await (await db()).execute({ sql: "INSERT OR IGNORE INTO policy_approvals (tool_call_id, conversation_id, bot_id, tool_name, action_preview, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)", args: [row.toolCallId, row.conversationId, row.botId, row.toolName, row.actionPreview, now, now] });
+}
+
+export async function getPolicyApproval(toolCallId: string): Promise<PolicyApprovalRow | null> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM policy_approvals WHERE tool_call_id = ?", args: [toolCallId] });
+  return rows.rows[0] ? mapPolicyApproval(rows.rows[0]) : null;
+}
+
+export async function resolvePolicyApproval(toolCallId: string, approve: boolean): Promise<PolicyApprovalRow | null> {
+  const status = approve ? "approved" : "rejected";
+  const result = await (await db()).execute({ sql: "UPDATE policy_approvals SET status = ?, updated_at = ? WHERE tool_call_id = ? AND status = 'pending'", args: [status, new Date().toISOString(), toolCallId] });
+  if (result.rowsAffected !== 1) return null;
+  return getPolicyApproval(toolCallId);
+}
+
+export async function updatePolicyApprovalResult(toolCallId: string, success: boolean): Promise<void> {
+  await (await db()).execute({ sql: "UPDATE policy_approvals SET status = ?, updated_at = ? WHERE tool_call_id = ? AND status = 'approved'", args: [success ? "executed" : "failed", new Date().toISOString(), toolCallId] });
+}
+
+export async function listPendingPolicyApprovals(): Promise<PolicyApprovalRow[]> {
+  const rows = await (await db()).execute("SELECT * FROM policy_approvals WHERE status = 'pending' ORDER BY created_at");
+  return rows.rows.map(mapPolicyApproval);
+}
+
+export async function appendPolicyAudit(record: { approvalId?: string; botId: string; conversationId?: string; toolName: string; decision: string; result: string; actor?: "agent" | "user" | "system"; details?: Record<string, unknown> }): Promise<void> {
+  await (await db()).execute({ sql: "INSERT INTO policy_audit (id, approval_id, bot_id, conversation_id, tool_name, decision, result, details, created_at, actor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", args: [randomUUID(), record.approvalId ?? null, record.botId, record.conversationId ?? null, record.toolName, record.decision, record.result, JSON.stringify(record.details ?? {}), new Date().toISOString(), record.actor ?? "agent"] });
+}
+
+export async function reservePolicyAction(botId: string, since: string, limit: number): Promise<boolean> {
+  const result = await (await db()).execute({
+    sql: "INSERT INTO policy_action_reservations (id, bot_id, created_at) SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM policy_action_reservations WHERE bot_id = ? AND created_at >= ?) < ?",
+    args: [randomUUID(), botId, new Date().toISOString(), botId, since, limit],
+  });
+  return result.rowsAffected === 1;
+}
+
+export async function listPolicyAudit(limit = 200): Promise<Array<{ id: string; approvalId: string | null; botId: string; conversationId: string | null; toolName: string; actor: string; decision: string; result: string; details: Record<string, unknown>; createdAt: string }>> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM policy_audit ORDER BY created_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((row) => ({ id: String(row.id), approvalId: row.approval_id === null ? null : String(row.approval_id), botId: String(row.bot_id), conversationId: row.conversation_id === null ? null : String(row.conversation_id), toolName: String(row.tool_name), actor: String(row.actor), decision: String(row.decision), result: String(row.result), details: JSON.parse(String(row.details)) as Record<string, unknown>, createdAt: String(row.created_at) }));
 }

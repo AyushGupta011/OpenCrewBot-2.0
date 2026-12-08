@@ -10,7 +10,7 @@ import { Memory } from "@mastra/memory";
 import { randomUUID } from "node:crypto";
 import type { Bot, ChatMessage, ConversationId, Part, RouteNote } from "@/lib/shared/types";
 import { MASTRA_DB_URL, OWNER_ID, isMock } from "./config";
-import { conversationGeneration, getBot, saveMessage } from "./db";
+import { conversationGeneration, getBot, saveMessage, createPolicyApproval, getPolicyApproval, resolvePolicyApproval, appendPolicyAudit, updatePolicyApprovalResult } from "./db";
 import { publish } from "./bus";
 import { costUsd, findModel } from "./models";
 import { createMockModel } from "./mock-model";
@@ -18,6 +18,7 @@ import { announceLiveView, createSession, releaseSession } from "./browserbase";
 import { buildConnectorTools, connectionsVersion } from "./connectors";
 import { systemPrompt } from "./prompt";
 import { buildTools, toolCategory, toolLabel, toolPreview, toolSources } from "./tools";
+import { gateTools, actionPreview } from "./policy-gate";
 
 // ── shared state that must survive Next.js hot reloads ─────────────────
 
@@ -70,6 +71,7 @@ async function signatureOf(bot: Bot): Promise<string> {
   return JSON.stringify({
     tools: bot.tools,
     approval: bot.approval,
+    policy: bot.policy,
     connections: bot.connections,
     connectionsVersion: bot.connections.length ? await connectionsVersion() : 0,
     mock: isMock(),
@@ -103,10 +105,14 @@ async function buildRuntime(bot: Bot): Promise<BotRuntime> {
     name: bot.name,
     instructions: () => systemPrompt(holder.bot, capabilities, builtIn.instructions),
     model: isMock() ? createMockModel(bot.name) : () => `nebius/${holder.bot.model}`,
-    tools: { ...connectors.tools, ...builtIn.tools },
+    tools: gateTools({ ...connectors.tools, ...builtIn.tools }, bot),
     memory,
   });
   const browser = await createBrowser(bot);
+  if (browser) {
+    const getBrowserTools = browser.getTools.bind(browser);
+    browser.getTools = () => gateTools(getBrowserTools() as never, bot) as ReturnType<typeof browser.getTools>;
+  }
   const controller = new AgentController({
     id: `controller-${bot.id}`,
     agent,
@@ -166,11 +172,12 @@ async function sessionFor(bot: Bot, conversationId: ConversationId): Promise<Ses
   if (cached && cached.thread.getId() === threadId) return cached;
   const session = await runtime.controller.createSession({ resourceId: OWNER_ID, scope: conversationId, threadId });
   await session.permissions.setForCategory({ category: "read", policy: "allow" });
-  await session.permissions.setForCategory({ category: "edit", policy: "allow" });
-  await session.permissions.setForCategory({ category: "other", policy: "allow" });
-  // Connected apps and MCP servers act on real accounts: ask first unless the bot has full access.
-  await session.permissions.setForCategory({ category: "mcp", policy: bot.approval === "full" ? "allow" : "ask" });
-  await session.permissions.setForCategory({ category: "execute", policy: bot.approval === "full" ? "allow" : "ask" });
+  const level = bot.policy?.level ?? (bot.approval === "full" ? "full" : "ask");
+  const defaultPolicy = level === "ask" ? "ask" : "allow";
+  await session.permissions.setForCategory({ category: "edit", policy: defaultPolicy });
+  await session.permissions.setForCategory({ category: "other", policy: defaultPolicy });
+  await session.permissions.setForCategory({ category: "mcp", policy: defaultPolicy });
+  await session.permissions.setForCategory({ category: "execute", policy: defaultPolicy });
   state.sessions.set(k, session);
   return session;
 }
@@ -271,6 +278,7 @@ class TurnFolder {
         break;
       }
       case "tool_approval_required": {
+        const preview = actionPreview(event.toolName, event.args);
         let part = this.tool(event.toolCallId);
         if (!part) {
           const { label, detail } = toolLabel(event.toolName, event.args);
@@ -279,7 +287,10 @@ class TurnFolder {
           part = this.tool(event.toolCallId);
         }
         part!.status = "awaiting-approval";
-        this.emit(true);
+        part!.actionPreview = preview;
+        void createPolicyApproval({ toolCallId: event.toolCallId, conversationId: this.message.conversationId, botId: this.message.botId!, toolName: event.toolName, actionPreview: preview })
+          .then(() => this.emit(true))
+          .catch(() => { part!.status = "error"; this.message.error = "Could not save the approval request. The action was not allowed to continue."; this.emit(true); });
         break;
       }
       case "tool_suspended": {
@@ -410,9 +421,27 @@ async function executeTurn({ bot, conversationId, content, route }: TurnRequest)
 }
 
 export async function respondToApproval(conversationId: ConversationId, botId: string, toolCallId: string, approve: boolean) {
-  const session = state.sessions.get(key(conversationId, botId));
-  if (!session) throw new Error("That request is no longer waiting. The bot may have restarted.");
-  await session.respondToToolApproval({ toolCallId, decision: approve ? "approve" : "decline" });
+  const pending = await getPolicyApproval(toolCallId);
+  if (!pending || pending.conversationId !== conversationId || pending.botId !== botId || pending.status !== "pending") throw new Error("That approval request is missing or no longer pending.");
+  const approval = await resolvePolicyApproval(toolCallId, approve);
+  if (!approval) throw new Error("That approval request is missing or no longer pending.");
+  await appendPolicyAudit({ approvalId: toolCallId, botId, conversationId, toolName: approval.toolName, actor: "user", decision: approve ? "approved" : "rejected", result: approve ? "approval_granted" : "rejected", details: { preview: approval.actionPreview } });
+  if (!approve) return;
+  let session = state.sessions.get(key(conversationId, botId));
+  if (!session) {
+    const bot = await getBot(botId);
+    if (bot) session = await sessionFor(bot, conversationId);
+  }
+  if (!session) {
+    await updatePolicyApprovalResult(toolCallId, false);
+    throw new Error("The approval was recorded, but its interrupted agent session could not be resumed.");
+  }
+  try {
+    await session.respondToToolApproval({ toolCallId, decision: "approve" });
+  } catch (error) {
+    await updatePolicyApprovalResult(toolCallId, false);
+    throw error;
+  }
 }
 
 export async function answerQuestion(conversationId: ConversationId, botId: string, toolCallId: string, answer: string) {

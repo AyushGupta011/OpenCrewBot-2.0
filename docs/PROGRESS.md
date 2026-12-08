@@ -31,14 +31,14 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 
 ## In progress
 
-- Phase 3 policy gate, durable approvals, audit log and credential encryption are implemented in the working tree; phase checks/commit are pending.
+- Phase 3 policy gate, durable approvals, audit log and credential encryption are implemented and verified. Evidence: `docs/evidence/phase-3-policy-gate.txt`.
 - Step 0/Phase 1 checks have passed: `pnpm.cmd exec tsc --noEmit` exit 0, `pnpm.cmd lint` exit 0, and `pnpm.cmd test` exit 0 with 10 tests passed. Evidence: `docs/evidence/phase-1-checks.txt`.
 - Phase 2 checks: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `pnpm.cmd test` exit 0 with 19 passed and 0 failed. The new test suite also covers the complete all-keys-absent mock flow and both failure recovery paths. Evidence: `docs/evidence/phase-2-recovery-and-mock.txt` and `docs/evidence/phase-2-planner-smoke.txt`.
 
 ## Next
 
-1. Finish Phase 3 verification and commit/push its policy gate, approval centre, audit and encryption changes.
-2. Complete Phases 4–7 in priority order, recording missing credentials and unverified LIVE claims.
+1. Implement Phase 4 memory scopes, provenance, skill loader and computed spreadsheet analysis.
+2. Complete Phases 5–7 in priority order, recording missing credentials and unverified LIVE claims.
 
 ## Known issues
 
@@ -67,9 +67,9 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 | Individual and shared project memory | Not met (individual bot Markdown only) | `docs/ARCHITECTURE_BASELINE.md` |
 | 8 skills | Not met | `docs/FEATURE_AUDIT.md` |
 | 3 live integrations | Not met (none credential-verified) | `docs/NEEDS_FROM_AUTHOR.md` |
-| 3 permission levels | Implemented in working tree; phase checks pending | `src/lib/server/policy-gate.ts`, `tests/policy-gate.test.mjs` |
+| 3 permission levels | Met (Ask First, Controlled Access, Full Access) | `docs/evidence/phase-3-policy-gate.txt` |
 | Scheduled workflows | Not met | `docs/FEATURE_AUDIT.md` |
-| Approval centre | Implemented in working tree; phase checks pending | `src/components/ApprovalsPanel.tsx`, `tests/policy-gate.test.mjs` |
+| Approval centre | Met for local single-user operation | `docs/evidence/phase-3-policy-gate.txt` |
 | Execution history | Met for task engine event history | `tests/task-engine.test.mjs` |
 | Failure recovery demonstrated | Met | `docs/evidence/phase-1-restart-recovery.txt` |
 | 7 business demonstrations | Not met | `docs/KNOWN_LIMITATIONS.md` |

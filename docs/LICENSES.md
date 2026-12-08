@@ -1,6 +1,6 @@
 # Dependency licenses
 
-This inventory lists the dependencies declared directly in `package.json`. Versions and SPDX license identifiers were read from the installed package metadata on 2026-12-08. Transitive package licenses are carried in `pnpm-lock.yaml` package metadata and must also be reviewed when dependency changes affect the resolved tree.
+This inventory lists the dependencies declared directly in `package.json`. Versions and SPDX license identifiers were read from the installed package metadata on 2026-12-08. Transitive package licenses are carried in `pnpm-lock.yaml` package metadata and must also be reviewed when dependency changes affect the resolved tree. No third-party dependency was added in Phase 3.
 
 | Package | Installed version | License | Scope |
 | --- | ---: | --- | --- |
@@ -35,8 +35,8 @@ This inventory lists the dependencies declared directly in `package.json`. Versi
 
 ## Test runner
 
-Phase 1 adds no test dependency. Tests use Node.js `node:test`, part of Node.js v22.14.0, distributed under the MIT license. The test command is recorded in `package.json` as `node --experimental-strip-types --test`.
+Tests use Node.js `node:test`, part of Node.js v22.14.0, distributed under the MIT license. The test command is `pnpm.cmd test`; it uses `node --experimental-strip-types` and the local loader `tests/ts-loader.mjs`.
 
 ## Dependency changes
 
-No new third-party dependency was successfully added for Phase 1. Any later dependency must be checked against its package license and added to this inventory before it is used.
+No new third-party dependency has been added through Phase 3. Any later dependency must be checked against its package license and added to this inventory before it is used.
