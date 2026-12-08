@@ -14,27 +14,27 @@ Updated: 2026-12-08
 - Added five general-purpose seed roles to the persisted registry and verified the workspace has eight seeded agents. Saved a ninth agent, Evidence Reviewer, through the UI and confirmed it opened in a direct chat without a restart.
 - Added migration 5 for task capability and expected-output fields. The legacy migration test now verifies the new columns while preserving prior data.
 - Added architecture, live/mock, and cost/dependency documentation. The mock planner and agent drafts were smoke-tested through the running app; no credentials were used.
+- Completed Phase 2 re-planning: the running plan UI accepts a new instruction and per-pending-task keep, modify or cancel choices. Running and completed tasks cannot be changed by this endpoint. A local mock-mode API smoke check confirmed task changes and event-history entries.
 
 ## In progress
 
-- Phase 2 is in progress. Mid-run re-planning and model-generated synthesis remain unfinished. Later phases have not started.
+- Phase 3 and later have not started.
 - Step 0/Phase 1 checks have passed: `pnpm.cmd exec tsc --noEmit` exit 0, `pnpm.cmd lint` exit 0, and `pnpm.cmd test` exit 0 with 10 tests passed. Evidence: `docs/evidence/phase-1-checks.txt`.
 - Phase 2 final checks passed: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `pnpm.cmd test` exit 0 with 14 passed and 0 failed. Evidence: `docs/evidence/phase-2-planner-smoke.txt`.
 
 ## Next
 
-1. Implement mid-run re-planning and finish Phase 2 with checks, evidence, progress update, commit and push.
-2. Implement the central policy gate and durable approvals in Phase 3.
-3. Continue the remaining phases in the requested order, recording missing credentials and unverified LIVE claims.
+1. Implement the central policy gate and durable approvals in Phase 3.
+2. Continue the remaining phases in the requested order, recording missing credentials and unverified LIVE claims.
 
 ## Known issues
 
 - Next.js 16.4.0 is not upgraded per instruction. See `docs/KNOWN_LIMITATIONS.md`.
 - No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
-- Planner and agent factory live model generation are not credential-verified; mock mode returns a single generic task and template-based agent draft. Mid-run replanning and model-generated synthesis are not implemented.
+- Planner and agent factory live model generation are not credential-verified; mock mode returns a single generic task and template-based agent draft. Synthesis is deterministic and does not make a second model call.
 - Central policy gate, scoped memory, skills, spreadsheet analysis, typed room protocol, live integrations, provider routing, persistent scheduler, and requested demonstrations remain incomplete.
-- Planner and agent factory live model output remain unverified because credentials are absent. Mid-run re-planning is still missing; the current preview is pre-run only.
+- Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skills and memory settings will need to connect to the Phase 4 skills and memory managers.
 
 ## Decisions made
 

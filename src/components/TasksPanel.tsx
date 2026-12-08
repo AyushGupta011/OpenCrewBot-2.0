@@ -8,6 +8,7 @@ import { Button, Drawer, Field, inputClass } from "./ui";
 
 type PlanDetails = { plan: ExecutionPlan; tasks: ExecutionTask[]; events: TaskEvent[] };
 type DraftTask = { id: string; description: string; requiredCapabilities: string[]; assignedAgent: string; dependencies: string[]; approvalRequired: boolean; expectedOutput: string };
+type ReplanEdit = { action: "keep" | "cancel" | "modify"; description: string };
 const ACTIVE = new Set(["pending", "ready", "running", "awaiting_approval"]);
 
 function prettyStatus(status: string) {
@@ -36,6 +37,8 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
   const [approvalRequired, setApprovalRequired] = useState(false);
   const [creating, setCreating] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [replanInstruction, setReplanInstruction] = useState("");
+  const [replanEdits, setReplanEdits] = useState<Record<string, ReplanEdit>>({});
 
   const refresh = useCallback(async () => {
     try {
@@ -127,6 +130,20 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
 
   const activePlan = details?.plan;
   const taskNames = useMemo(() => new Map((details?.tasks ?? []).map((task) => [task.id, task.description])), [details?.tasks]);
+  const pendingTasks = details?.tasks.filter((task) => ["pending", "ready", "awaiting_approval"].includes(task.status)) ?? [];
+  const submitReplan = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!activePlan || !replanInstruction.trim()) { toast("Add a new instruction for the running plan."); return; }
+    const changes = pendingTasks.map((task) => {
+      const edit = replanEdits[task.id] ?? { action: "keep" as const, description: task.description };
+      return { taskId: task.id, action: edit.action, ...(edit.action === "modify" ? { description: edit.description } : {}) };
+    });
+    await act("replan", async () => {
+      await api.replan(activePlan.id, replanInstruction.trim(), changes);
+      setReplanInstruction("");
+      setReplanEdits({});
+    });
+  };
 
   return (
     <Drawer title="Task execution" onClose={onClose}>
@@ -202,6 +219,27 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
           </div>
           {activePlan.error && <p className="mt-3 rounded-xl bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{activePlan.error}</p>}
           {activePlan.output && <pre className="mt-3 whitespace-pre-wrap rounded-xl bg-raised p-3 text-[12px] leading-relaxed">{activePlan.output}</pre>}
+
+          {activePlan.status === "running" && pendingTasks.length > 0 && <form onSubmit={(event) => void submitReplan(event)} className="mt-4 rounded-xl border border-line bg-raised p-3">
+            <h4 className="text-[12.5px] font-medium">Change the running plan</h4>
+            <Field label="New instruction">
+              <textarea className={inputClass + " min-h-16 resize-y"} value={replanInstruction} onChange={(event) => setReplanInstruction(event.target.value)} placeholder="What should change from this point onward?" />
+            </Field>
+            <ol className="mt-3 space-y-2">
+              {pendingTasks.map((task) => {
+                const edit = replanEdits[task.id] ?? { action: "keep" as const, description: task.description };
+                return <li key={task.id} className="rounded-lg bg-raised-2 p-2.5">
+                  <p className="text-[12px]">{task.description}</p>
+                  <select className={inputClass + " mt-2"} value={edit.action} onChange={(event) => setReplanEdits((current) => ({ ...current, [task.id]: { ...edit, action: event.target.value as ReplanEdit["action"] } }))}>
+                    <option value="keep">Keep task</option><option value="modify">Modify task</option><option value="cancel">Cancel task</option>
+                  </select>
+                  {edit.action === "modify" && <textarea className={inputClass + " mt-2 min-h-16 resize-y"} value={edit.description} onChange={(event) => setReplanEdits((current) => ({ ...current, [task.id]: { ...edit, description: event.target.value } }))} />}
+                </li>;
+              })}
+            </ol>
+            <Button type="submit" variant="primary" disabled={busy === "replan" || !replanInstruction.trim()} className="mt-3">Apply replan</Button>
+            <p className="mt-2 text-[11px] text-faint">Running and completed tasks are left unchanged. Pending task actions are recorded in execution history.</p>
+          </form>}
 
           <h4 className="mb-2 mt-5 text-[12.5px] font-medium text-mute">Tasks in plan order</h4>
           <ol className="space-y-2">

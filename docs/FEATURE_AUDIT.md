@@ -37,7 +37,7 @@
 
 ## Missing
 
-The planner and agent factory have no credentialed live-model verification in this workspace. The mock planner does not decompose a goal into multiple tasks. Mid-run replanning to keep, cancel or modify pending tasks is not implemented. There is no model-generated synthesis step; final output is a deterministic concatenation of successful task results. Seed roles are ordinary persisted registry records; dynamically created agent records are also persisted in SQLite and usable immediately. There is no scheduled workflow service or persistent job definition.
+The planner and agent factory have no credentialed live-model verification in this workspace. The mock planner does not decompose a goal into multiple tasks. Mid-run re-planning can update the instruction and keep, cancel or modify pending tasks; running and completed tasks remain unchanged, and replan actions are recorded as task events. There is no model-generated synthesis step; final output is a deterministic concatenation of successful task results. Seed roles are ordinary persisted registry records; dynamically created agent records are also persisted in SQLite and usable immediately. There is no scheduled workflow service or persistent job definition.
 
 There is no central policy gate, three-level permission model, action-specific policy preview, approval centre, durable approval state, append-only audit log, encrypted credential store, or tests proving rejected side effects do not happen. There are no project/shared/user/decision/task memory files, provenance records, or memory event log. There is no skill loader or skills manager, and no server-side spreadsheet analysis tool or chart rendering.
 

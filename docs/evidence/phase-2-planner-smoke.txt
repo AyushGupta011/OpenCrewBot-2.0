@@ -16,6 +16,7 @@ App smoke checks previously run against the same local app
 - Agent factory draft used the mock template and was labelled MOCK in the agent form.
 - Saved an Evidence Reviewer agent with role Quality Review. The persisted record appeared in the bot list as agent nine and opened in a direct conversation without restarting the server.
 - Existing Scout transcript loaded after refresh. No live model call or external integration was exercised.
+- Replan smoke check created a separate mock plan with an approval-gated task and a dependent task. `POST /api/plans/{id}/replan` changed the plan instruction, cancelled the first pending task, modified the second pending task, and returned `task_replanned_modified` and `task_replanned_cancelled` in event history. The changed task remained pending; no running or completed task was touched.
 
 Test coverage from the 14-test run
 - Transcript failure state and retry.

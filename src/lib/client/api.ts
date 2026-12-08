@@ -76,6 +76,7 @@ export const api = {
   createPlan: (input: { instruction: string; tasks: { key: string; assignedAgent: string; description: string; requiredCapabilities?: string[]; expectedOutput?: string; dependencies?: string[]; approvalRequired?: boolean; timeoutMs?: number }[] }) => call<{ plan: ExecutionPlan; tasks: ExecutionTask[] }>("/api/plans", { method: "POST", json: input }),
   cancelPlan: (id: string) => call(`/api/plans/${id}/cancel`, { method: "POST" }),
   resumePlan: (id: string) => call(`/api/plans/${id}/resume`, { method: "POST" }),
+    replan: (id: string, instruction: string, changes: { taskId: string; action: "keep" | "cancel" | "modify"; description?: string }[]) => call(`/api/plans/${id}/replan`, { method: "POST", json: { instruction, changes } }),
   cancelTask: (planId: string, taskId: string) => call(`/api/plans/${planId}/tasks/${taskId}/cancel`, { method: "POST" }),
   retryTask: (planId: string, taskId: string) => call(`/api/plans/${planId}/tasks/${taskId}/retry`, { method: "POST" }),
   approveTask: (planId: string, taskId: string, approve: boolean) => call(`/api/plans/${planId}/tasks/${taskId}/approval`, { method: "POST", json: { approve } }),

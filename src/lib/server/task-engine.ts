@@ -241,6 +241,48 @@ export async function approveTask(taskId: string, approve: boolean) {
   return singleton().scheduler.approveTask(taskId, approve);
 }
 
+export interface PendingTaskReplan {
+  taskId: string;
+  action: "keep" | "cancel" | "modify";
+  description?: string;
+}
+
+/** Apply a user's new direction to unfinished tasks only. Running and completed work is immutable. */
+export async function replanPendingTasks(planId: string, instruction: string, changes: PendingTaskReplan[]) {
+  const cleanedInstruction = instruction.trim();
+  if (!cleanedInstruction || cleanedInstruction.length > 20_000) throw new InputError("A replan instruction is required and must be under 20,000 characters.");
+  if (!Array.isArray(changes) || changes.length > 50) throw new InputError("A replan can update at most 50 tasks.");
+  const plan = await db.getPlan(planId);
+  if (!plan || plan.status !== "running") throw new InputError("Only a running plan can be replanned.");
+  if (new Set(changes.map((change) => change.taskId)).size !== changes.length) throw new InputError("A task can only appear once in a replan.");
+  const tasks = await db.listTasks(planId);
+  const taskMap = new Map(tasks.map((task) => [task.id, task]));
+  const now = new Date().toISOString();
+  for (const change of changes) {
+    const task = taskMap.get(change.taskId);
+    if (!task) throw new InputError("A replan references a task outside this plan.");
+    if (!(["pending", "ready", "awaiting_approval"] as const).includes(task.status as "pending" | "ready" | "awaiting_approval")) {
+      throw new InputError("Only pending tasks can be kept, cancelled or modified.");
+    }
+    if (change.action === "cancel") {
+      await store.changeTask(task.id, [task.status], "cancelled", { error: "Cancelled by a mid-run replan.", completedAt: now }, "task_replanned_cancelled", { instruction: cleanedInstruction });
+      continue;
+    }
+    if (change.action === "modify") {
+      const description = change.description?.trim();
+      if (!description || description.length > 10_000) throw new InputError("Modified task descriptions must be between 1 and 10,000 characters.");
+      await store.changeTask(task.id, [task.status], task.status, { description }, "task_replanned_modified", { instruction: cleanedInstruction, description });
+      continue;
+    }
+    if (change.action !== "keep") throw new InputError("Unknown replan action.");
+    await store.changeTask(task.id, [task.status], task.status, {}, "task_replanned_kept", { instruction: cleanedInstruction });
+  }
+  const updated = await db.changePlan(planId, ["running"], "running", { instruction: cleanedInstruction, updatedAt: now });
+  if (updated) broadcast(planId);
+  wakeTaskScheduler();
+  return getPlanDetails(planId);
+}
+
 
 
 
