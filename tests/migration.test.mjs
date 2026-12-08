@@ -19,7 +19,7 @@ test("versioned migrations preserve legacy data, task history and foreign keys",
       encoding: "utf8",
       windowsHide: true,
     });
-    assert.match(output, /schema version 12 includes audit, memory, labelled analysis and typed collaboration history/);
+    assert.match(output, /schema 13 adds audit, memory, labelled analysis, typed collaboration and scheduled history; interrupted schedules are marked failed without replay/);
   } finally {
     rmSync(dataDir, { recursive: true, force: true });
   }

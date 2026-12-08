@@ -124,6 +124,30 @@ export interface TaskEvent {
 }
 
 export type ExecutionPlanWithTasks = ExecutionPlan & { tasks: ExecutionTask[] };
+
+export interface ScheduledWorkflow {
+  id: string;
+  instruction: string;
+  cron: string;
+  enabled: boolean;
+  nextRunAt: string;
+  lastRunAt: string | null;
+  lastRunStatus: "succeeded" | "failed" | null;
+  lastError: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScheduledWorkflowRun {
+  id: string;
+  scheduleId: string;
+  startedAt: string;
+  finishedAt: string | null;
+  status: "running" | "succeeded" | "failed";
+  planId: string | null;
+  error: string | null;
+}
+
 /** `dm:<botId>` or `room:<roomId>`. */
 export type ConversationId = string;
 
@@ -215,7 +239,8 @@ export type ServerEvent =
   /** A bot's Browserbase live view opened (url) or closed (null). */
   | { type: "browser-session"; botId: string; liveUrl: string | null }
   | { type: "connections-changed" }
-  | { type: "tasks-changed"; planId: string };
+  | { type: "tasks-changed"; planId: string }
+  | { type: "schedules-changed" };
 
 /** An app from Composio's catalog, with this install's connection state. */
 export interface ComposioApp {

@@ -26,6 +26,7 @@ This inventory lists the dependencies declared directly in `package.json`. Versi
 | `eslint-config-next` | 16.4.0 | MIT | development |
 | `lucide-react` | 1.55.0 | ISC | runtime |
 | `next` | 16.4.0 | MIT | runtime |
+| `pptxgenjs` | 4.0.1 | MIT | runtime |
 | `react` | 19.3.0 | MIT | runtime |
 | `react-dom` | 19.3.0 | MIT | runtime |
 | `react-markdown` | 10.1.0 | MIT | runtime |
@@ -41,4 +42,4 @@ Tests use Node.js `node:test`, part of Node.js v22.14.0, distributed under the M
 
 ## Dependency changes
 
-ExcelJS 4.4.0 was added in Phase 4 to parse XLSX workbooks on the server (MIT). `@ai-sdk/openai-compatible` 2.0.62 was added in Phase 5 for configured OpenAI-compatible endpoints (Apache-2.0). Both licenses were checked in installed package metadata.
+ExcelJS 4.4.0 was added in Phase 4 to parse XLSX workbooks on the server (MIT). `@ai-sdk/openai-compatible` 2.0.62 was added in Phase 5 for configured OpenAI-compatible endpoints (Apache-2.0). `pptxgenjs` 4.0.1 was added in Phase 6 to generate editable PowerPoint exports (MIT); its installed package metadata and upstream license were checked. These licenses were checked against installed package metadata.

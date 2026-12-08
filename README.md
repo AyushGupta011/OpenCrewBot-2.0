@@ -216,6 +216,10 @@ It assumes one local owner and has no sign-in. To keep it that way, `pnpm dev` a
 
 Issues and pull requests are welcome. Describe the workflow a change enables, run `pnpm exec tsc --noEmit` and `pnpm lint`, and say whether you tested it against live services or the mock model.
 
+## Tested environment
+
+Checked on Windows 11 with Node.js 22.14.0, pnpm 11.21.0, Next.js 16.4.0, TypeScript 5.9.3 and SQLite through `@libsql/client` 0.18.0. `pnpm.cmd exec tsc --noEmit` and the 33-test suite pass. ESLint reports zero errors and four existing unused-variable warnings in the generated modernize delegation hook. Room creation/pause/resume and a recurring mock schedule were exercised locally; Markdown/HTML/PPTX generators have passing tests. No hosted model or third-party integration credentials were available, so none are reported as LIVE. Next.js remains at 16.4.0 per the no-upgrade instruction.
+
 ## License
 
 [MIT](LICENSE) © 2026 Studio1HQ

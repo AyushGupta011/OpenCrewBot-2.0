@@ -12,7 +12,9 @@ The restart path was exercised with a development-only `OPENCREWBOT_TASK_TEST_DE
 
 ## Later requested phases
 
-The Chief of Staff planner and dynamic agent factory use mock-labelled fallbacks, and their live model calls are not credential-verified. Four rooms and typed collaboration are present, but room work interrupted by process restart is not resumed from a durable queue. Three verified live integrations, persistent scheduler, seven business demonstrations, and unrelated-business evaluation drill remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured providers remain MOCK until credentials and end-to-end actions are verified.
+The Chief of Staff planner and dynamic agent factory use mock-labelled fallbacks, and their live model calls are not credential-verified. Four rooms and typed collaboration are present, but room work interrupted by process restart is not resumed from a durable queue. Three verified live integrations, seven business demonstrations, and unrelated-business evaluation drill remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured providers remain MOCK until credentials and end-to-end actions are verified.
+
+Scheduled workflows persist definitions and run history, but missed occurrences are not replayed after restart. A run due while the process is down is picked up on startup only if its next-run time remains due; after claiming a run, the next time advances before execution, so a crash during execution leaves an interrupted run record without automatic replay. This avoids duplicating side effects.
 
 The memory manager assumes one local project and one local user. Task-scope files are created for completed tasks and are available to inspect, but no retention or pruning policy is implemented. The spreadsheet analyzer accepts CSV and XLSX up to 5 MB and 50,000 rows; it uses the first worksheet in an XLSX workbook and does not evaluate formulas beyond cached cell results.
 

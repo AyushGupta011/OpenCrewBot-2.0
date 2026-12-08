@@ -5,10 +5,10 @@ import { randomUUID } from "node:crypto";
 import { APP_DB_URL } from "./config";
 import type { Bot, ChatMessage, ConversationId, Room } from "@/lib/shared/types";
 import type { PlanRecord, TaskRecord } from "./task-engine-core";
-import type { PlanStatus, TaskStatus } from "@/lib/shared/types";
+import type { PlanStatus, ScheduledWorkflow, ScheduledWorkflowRun, TaskStatus } from "@/lib/shared/types";
 
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 const LEGACY_SCHEMA_VERSION = 2;
 
 async function open(): Promise<Client> {
@@ -235,6 +235,34 @@ async function open(): Promise<Client> {
     await client.batch([
       "ALTER TABLE collaboration_messages ADD COLUMN mode TEXT NOT NULL DEFAULT 'MOCK' CHECK (mode IN ('LIVE','MOCK'))",
       "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (12, datetime('now'))",
+    ], "write");
+  }
+  if (version < 13) {
+    await client.batch([
+      `CREATE TABLE scheduled_workflows (
+        id TEXT PRIMARY KEY,
+        instruction TEXT NOT NULL,
+        cron TEXT NOT NULL,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        next_run_at TEXT NOT NULL,
+        last_run_at TEXT,
+        last_run_status TEXT CHECK (last_run_status IN ('succeeded','failed')),
+        last_error TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX scheduled_workflows_due ON scheduled_workflows (enabled, next_run_at)",
+      `CREATE TABLE scheduled_workflow_runs (
+        id TEXT PRIMARY KEY,
+        schedule_id TEXT NOT NULL REFERENCES scheduled_workflows(id) ON DELETE CASCADE,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        status TEXT NOT NULL CHECK (status IN ('running','succeeded','failed')),
+        plan_id TEXT,
+        error TEXT
+      )`,
+      "CREATE INDEX scheduled_workflow_runs_history ON scheduled_workflow_runs (schedule_id, started_at DESC)",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (13, datetime('now'))",
     ], "write");
   }
   return client;
@@ -658,4 +686,75 @@ export async function appendCollaborationMessage(message: import("@/lib/shared/t
 export async function listCollaborationMessages(roomId: string, limit = 200): Promise<import("@/lib/shared/types").CollaborationMessage[]> {
   const rows = await (await db()).execute({ sql: "SELECT * FROM collaboration_messages WHERE room_id = ? ORDER BY created_at DESC LIMIT ?", args: [roomId, limit] });
   return rows.rows.map((row) => ({ id: String(row.id), roomId: String(row.room_id), ...(row.plan_id ? { planId: String(row.plan_id) } : {}), fromAgentId: String(row.from_agent_id), ...(row.to_agent_id ? { toAgentId: String(row.to_agent_id) } : {}), kind: String(row.kind) as import("@/lib/shared/types").CollaborationKind, content: String(row.content), depth: Number(row.depth), mode: String(row.mode) as "LIVE" | "MOCK", createdAt: String(row.created_at) })).reverse();
+}
+
+export async function createScheduledWorkflow(row: ScheduledWorkflow): Promise<void> {
+  await withSqliteBusyRetry(() => db().then((client) => client.execute({ sql: "INSERT INTO scheduled_workflows (id,instruction,cron,enabled,next_run_at,last_run_at,last_run_status,last_error,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)", args: [row.id,row.instruction,row.cron,Number(row.enabled),row.nextRunAt,row.lastRunAt,row.lastRunStatus,row.lastError,row.createdAt,row.updatedAt] })));
+}
+
+async function withSqliteBusyRetry<T>(work: () => Promise<T>): Promise<T> {
+  for (let attempt=0;;attempt++) {
+    try { return await work(); }
+    catch(error) {
+      if (attempt >= 6 || !(error instanceof Error) || !/SQLITE_BUSY|database is locked/i.test(error.message)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1) ** 2));
+    }
+  }
+}
+
+export async function getScheduledWorkflow(id: string): Promise<ScheduledWorkflow | null> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM scheduled_workflows WHERE id = ?", args: [id] });
+  const row = rows.rows[0];
+  return row ? { id:String(row.id), instruction:String(row.instruction), cron:String(row.cron), enabled:Boolean(row.enabled), nextRunAt:String(row.next_run_at), lastRunAt:row.last_run_at === null ? null : String(row.last_run_at), lastRunStatus:row.last_run_status === null ? null : String(row.last_run_status) as ScheduledWorkflow["lastRunStatus"], lastError:row.last_error === null ? null : String(row.last_error), createdAt:String(row.created_at), updatedAt:String(row.updated_at) } : null;
+}
+
+export async function listScheduledWorkflows(): Promise<ScheduledWorkflow[]> {
+  const rows = await (await db()).execute("SELECT * FROM scheduled_workflows ORDER BY created_at DESC");
+  return Promise.all(rows.rows.map(async (row) => (await getScheduledWorkflow(String(row.id)))!));
+}
+
+export async function listDueScheduledWorkflows(now: string): Promise<ScheduledWorkflow[]> {
+  const rows = await (await db()).execute({ sql: "SELECT id FROM scheduled_workflows WHERE enabled = 1 AND next_run_at <= ? ORDER BY next_run_at LIMIT 20", args: [now] });
+  return Promise.all(rows.rows.map(async (row) => (await getScheduledWorkflow(String(row.id)))!));
+}
+
+export async function updateScheduledWorkflow(id: string, patch: Partial<Pick<ScheduledWorkflow,"cron"|"enabled"|"nextRunAt"|"lastRunAt"|"lastRunStatus"|"lastError">>): Promise<void> {
+  await withSqliteBusyRetry(async () => { const row = await getScheduledWorkflow(id); if (!row) return; const next = { ...row, ...patch, updatedAt: new Date().toISOString() }; await (await db()).execute({ sql: "UPDATE scheduled_workflows SET cron=?, enabled=?, next_run_at=?, last_run_at=?, last_run_status=?, last_error=?, updated_at=? WHERE id=?", args: [next.cron,Number(next.enabled),next.nextRunAt,next.lastRunAt,next.lastRunStatus,next.lastError,next.updatedAt,id] }); });
+}
+
+export async function deleteScheduledWorkflow(id: string): Promise<void> {
+  await withSqliteBusyRetry(() => db().then((client) => client.execute({ sql: "DELETE FROM scheduled_workflows WHERE id = ?", args: [id] })));
+}
+
+export async function createScheduledWorkflowRun(run: ScheduledWorkflowRun): Promise<void> {
+  await withSqliteBusyRetry(() => db().then((client) => client.execute({ sql: "INSERT INTO scheduled_workflow_runs (id,schedule_id,started_at,finished_at,status,plan_id,error) VALUES (?,?,?,?,?,?,?)", args: [run.id,run.scheduleId,run.startedAt,run.finishedAt,run.status,run.planId,run.error] })));
+}
+
+export async function claimScheduledWorkflowRun(scheduleId: string, nextRunAt: string, run: ScheduledWorkflowRun): Promise<void> {
+  await withSqliteBusyRetry(() => db().then((client) => client.batch([
+    { sql: "UPDATE scheduled_workflows SET next_run_at=?, last_run_at=?, last_run_status=NULL, last_error=NULL, updated_at=? WHERE id=? AND enabled=1", args:[nextRunAt,run.startedAt,run.startedAt,scheduleId] },
+    { sql: "INSERT INTO scheduled_workflow_runs (id,schedule_id,started_at,finished_at,status,plan_id,error) VALUES (?,?,?,?,?,?,?)", args:[run.id,run.scheduleId,run.startedAt,run.finishedAt,run.status,run.planId,run.error] },
+  ],"write")));
+}
+
+export async function finishScheduledWorkflowRun(id: string, status: "succeeded"|"failed", planId: string | null, error: string | null): Promise<void> {
+  const finishedAt=new Date().toISOString();
+  await withSqliteBusyRetry(() => db().then((client) => client.batch([
+    { sql:"UPDATE scheduled_workflow_runs SET finished_at=?, status=?, plan_id=?, error=? WHERE id=?",args:[finishedAt,status,planId,error?.slice(0,1000) ?? null,id] },
+    { sql:"UPDATE scheduled_workflows SET last_run_status=?, last_error=?, updated_at=? WHERE id=(SELECT schedule_id FROM scheduled_workflow_runs WHERE id=?)",args:[status,error?.slice(0,1000) ?? null,finishedAt,id] },
+  ],"write")));
+}
+
+export async function recoverScheduledWorkflowRuns(): Promise<number> {
+  const now=new Date().toISOString(); const reason="The server stopped before this scheduled run completed. It was not replayed.";
+  const result=await withSqliteBusyRetry(()=>db().then((client)=>client.batch([
+    {sql:"UPDATE scheduled_workflow_runs SET finished_at=?, status='failed', error=? WHERE status='running'",args:[now,reason]},
+    {sql:"UPDATE scheduled_workflows SET last_run_at=?, last_run_status='failed', last_error=?, updated_at=? WHERE id IN (SELECT DISTINCT schedule_id FROM scheduled_workflow_runs WHERE finished_at=? AND error=?)",args:[now,reason,now,now,reason]},
+  ],"write")));
+  return Number(result[0]?.rowsAffected ?? 0);
+}
+
+export async function listScheduledWorkflowRuns(id: string, limit = 25): Promise<ScheduledWorkflowRun[]> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM scheduled_workflow_runs WHERE schedule_id=? ORDER BY started_at DESC LIMIT ?", args: [id,limit] });
+  return rows.rows.map((row) => ({ id:String(row.id),scheduleId:String(row.schedule_id),startedAt:String(row.started_at),finishedAt:row.finished_at === null ? null : String(row.finished_at),status:String(row.status) as ScheduledWorkflowRun["status"],planId:row.plan_id === null ? null : String(row.plan_id),error:row.error === null ? null : String(row.error) }));
 }

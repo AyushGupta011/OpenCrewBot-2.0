@@ -1,0 +1,5 @@
+Phase 6 validation, 2026-12-09
+pnpm.cmd exec tsc --noEmit: exit 0
+pnpm.cmd lint: exit 0; 0 errors and 4 pre-existing warnings in .github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs
+pnpm.cmd test: exit 0; 35 passed, 0 failed
+Runtime smoke: scheduled workflow manual run returned success; recurring mock schedule generated four successful runs and persisted history; pause/resume/delete verified. See phase-6-scheduler-smoke.json.

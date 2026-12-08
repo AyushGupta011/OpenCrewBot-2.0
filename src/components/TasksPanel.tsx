@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client/api";
 import type { ExecutionPlan, ExecutionPlanWithTasks, ExecutionTask, TaskEvent } from "@/lib/shared/types";
 import { useApp } from "./OpenCrewBotApp";
+import { downloadBlobFile, downloadTextFile, exportPlanHtml, exportPlanMarkdown } from "@/lib/client/export";
 import { Button, Drawer, Field, inputClass } from "./ui";
 
 type PlanDetails = { plan: ExecutionPlan; tasks: ExecutionTask[]; events: TaskEvent[] };
@@ -219,6 +220,7 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
               <p className="mt-1 text-[11.5px] text-faint">{prettyStatus(activePlan.status)} · Updated {new Date(activePlan.updatedAt).toLocaleTimeString()}</p>
             </div>
             <div className="flex gap-1.5">
+              {details && <><Button size="sm" onClick={() => downloadTextFile("opencrewbot-deliverable.md", exportPlanMarkdown(details.plan, details.tasks), "text/markdown;charset=utf-8")}>Export Markdown</Button><Button size="sm" onClick={() => downloadTextFile("opencrewbot-deliverable.html", exportPlanHtml(details.plan, details.tasks), "text/html;charset=utf-8")}>Export HTML</Button><Button size="sm" onClick={() => void (async()=>{try{const response=await fetch(`/api/plans/${activePlan.id}/export`);if(!response.ok)throw new Error("PowerPoint export failed.");downloadBlobFile("opencrewbot-deliverable.pptx",await response.blob());}catch(error){toast(error instanceof Error?error.message:"PowerPoint export failed.");}})()}>Export PPTX</Button></>}
               {activePlan.status === "running" && <Button size="sm" variant="danger" disabled={busy === "plan"} onClick={() => void act("plan", () => api.cancelPlan(activePlan.id))}>Cancel plan</Button>}
               {details?.tasks.some((task) => task.status === "interrupted") && <Button size="sm" variant="primary" disabled={busy === "plan"} onClick={() => void act("plan", () => api.resumePlan(activePlan.id))}>Resume plan</Button>}
             </div>

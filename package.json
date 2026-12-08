@@ -9,7 +9,7 @@
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "verify:integrations": "node --env-file-if-exists=.env scripts/verify-integrations.mjs",
-    "test": "node --experimental-strip-types --experimental-loader ./tests/ts-loader.mjs --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs tests/planner.test.mjs tests/mock-flow.test.mjs tests/policy-gate.test.mjs tests/credentials.test.mjs tests/memory.test.mjs tests/data-analysis.test.mjs tests/skills.test.mjs tests/model-routing.test.mjs tests/room-proposals.test.mjs"
+    "test": "node --experimental-strip-types --experimental-loader ./tests/ts-loader.mjs --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs tests/planner.test.mjs tests/mock-flow.test.mjs tests/policy-gate.test.mjs tests/credentials.test.mjs tests/memory.test.mjs tests/data-analysis.test.mjs tests/skills.test.mjs tests/model-routing.test.mjs tests/room-proposals.test.mjs tests/cron.test.mjs tests/scheduled-run.test.mjs tests/export.test.mjs tests/pptx-export.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "2.0.62",
@@ -28,6 +28,7 @@
     "exceljs": "4.4.0",
     "lucide-react": "^1.55.0",
     "next": "16.4.0",
+    "pptxgenjs": "4.0.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-markdown": "^10.1.0",

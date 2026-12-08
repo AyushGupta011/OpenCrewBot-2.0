@@ -15,6 +15,8 @@ import type {
   ExecutionPlanWithTasks,
   ExecutionTask,
   TaskEvent,
+  ScheduledWorkflow,
+  ScheduledWorkflowRun,
 } from "@/lib/shared/types";
 
 async function call<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
@@ -75,6 +77,11 @@ export const api = {
   collaboration: (id: string) => call<{ messages: import("@/lib/shared/types").CollaborationMessage[] }>(`/api/rooms/${id}/collaboration`),
   updateRoom: (id: string, patch: Partial<RoomInput>) => call<{ room: Room }>(`/api/rooms/${id}`, { method: "PATCH", json: patch }),
   deleteRoom: (id: string) => call(`/api/rooms/${id}`, { method: "DELETE" }),
+  schedules: () => call<{ schedules: ScheduledWorkflow[]; runs: Record<string, ScheduledWorkflowRun[]> }>("/api/schedules"),
+  createSchedule: (instruction: string, cron: string) => call<{ schedule: ScheduledWorkflow }>("/api/schedules", { method: "POST", json: { instruction, cron } }),
+  setScheduleEnabled: (id: string, enabled: boolean) => call(`/api/schedules/${id}`, { method: "PATCH", json: { enabled } }),
+  runScheduleNow: (id: string) => call(`/api/schedules/${id}/run`, { method: "POST" }),
+  deleteSchedule: (id: string) => call(`/api/schedules/${id}`, { method: "DELETE" }),
   messages: (id: ConversationId) => call<{ messages: ChatMessage[]; running: string[] }>(`${conv(id)}/messages`),
   send: (id: ConversationId, text: string) => call<{ message: ChatMessage }>(`${conv(id)}/messages`, { method: "POST", json: { text } }),
   approve: (id: ConversationId, botId: string, toolCallId: string, approve: boolean) =>

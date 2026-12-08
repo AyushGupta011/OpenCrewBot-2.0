@@ -1,0 +1,23 @@
+# Troubleshooting
+
+## Problems encountered while building and checking this version
+
+**Next.js dev stopped after printing a security advisory.** The pinned Next.js 16.4.0 dev command stopped once with a recommendation to move to 16.4.1. The task explicitly says not to upgrade. Retrying `pnpm.cmd dev` continued normally. Keep the app local and schedule the patch upgrade separately.
+
+**A new route loaded stale server code during development.** The schedule route saw a DB module without its newly added exports after several edits. Stopping and restarting the dev server loaded the full module graph. Use one server process and restart after module graph errors.
+
+**SQLite reported `SQLITE_BUSY` while a scheduled run started.** The first scheduler smoke test exposed competing schedule and task writes. Run claiming and history insertion are now batched, and schedule writes retry transient busy errors. The smoke test passed after a clean server restart.
+
+**PowerShell treated a bracketed route folder as a wildcard.** Use `Get-Content -LiteralPath 'src/app/api/rooms/[id]/route.ts'` when inspecting Next.js dynamic route files.
+
+## Windows and pnpm
+
+Use `pnpm.cmd` from PowerShell. The repository pins pnpm in `package.json`; if `pnpm` resolves to a blocked PowerShell script, the `.cmd` shim avoids that execution-policy issue. Run dependency commands from the repository root so pnpm reads the correct lockfile.
+
+If a dev server is already using port 3000, stop the server you started before launching another one. Multiple development servers against the same local SQLite file can cause lock errors and split the process-local event bus and sessions.
+
+Node may print experimental loader and type-stripping warnings when `pnpm test` runs. The test process exit code and TAP summary indicate pass/fail; the warnings are emitted by the current Node.js test command.
+
+For `SQLITE_BUSY`, first check that only one OpenCrewBot process is using the data directory. Schedule writes retry short lock conflicts. Do not delete SQLite database or journal files while the app is running.
+
+When lint reports four unused-variable warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`, they are pre-existing warnings. The current lint run has zero errors; do not edit generated hook code to hide them.

@@ -79,4 +79,12 @@ The installed Next.js version is 16.4.0. The October 14, 2026 upstream update li
 
 The development server binds to 127.0.0.1, which reduces exposure to remote hosts. Loopback is still reachable by local processes and browser-origin requests, so loopback-only is not a substitute for patching. The requested constraint is to not upgrade Next.js during this work. Record the affected-version exposure in `docs/KNOWN_LIMITATIONS.md` and schedule a patched upgrade before any non-local deployment.
 
+## Delivery target: local installation
+
+This app is delivered as a local installation, not a public deployment. The event bus, browser sessions and Mastra AgentController sessions are process-local. SQLite and Markdown files live on the owner's machine, and the app has no sign-in or multi-user authorization. A public or multi-process deployment would need a durable cross-process event/session design and an identity and access model first. The local loopback binding matches the current single-owner architecture.
+
+## PPTX export dependency
+
+I added PptxGenJS 4.0.1 for a real editable PowerPoint export. The installed package reports MIT and no runtime dependencies. It creates one overview slide and one result slide per task; stored LIVE/MOCK mode is included in each task slide. Markdown and HTML remain available without it as external services.
+
 Sources: [Next.js security update](https://nextjs.org/blog/nextjs-security-update-october-14-2026), [GHSA-673q-mjm6-r5xr](https://github.com/vercel/next.js/security/advisories/GHSA-673q-mjm6-r5xr), [GHSA-p3m5-59mp-jv5r](https://github.com/vercel/next.js/security/advisories/GHSA-p3m5-59mp-jv5r).

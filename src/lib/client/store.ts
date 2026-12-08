@@ -178,6 +178,7 @@ function applyEvent(state: AppState, event: ServerEvent): AppState {
       return { ...state, tasksVersion: state.tasksVersion + 1 };
     case "bots-changed":
     case "rooms-changed":
+    case "schedules-changed":
       // The provider refetches the bootstrap payload for these.
       return state;
   }

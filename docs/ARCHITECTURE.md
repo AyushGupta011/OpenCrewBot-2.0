@@ -73,7 +73,7 @@ flowchart TB
   Model --> AgentTurn[AgentController session in process memory]
 ```
 
-Application SQLite migrations 3–12 add plans, tasks, task events, the `interrupted` status, task capability/output metadata, durable approvals and policy audit, atomic policy quota reservations, memory provenance events, labelled analysis runs, typed room collaboration history and its mode label. The task event table records execution history. An app restart changes a persisted `running` task to `interrupted`; it does not replay work. Retry and Resume are explicit because a tool side effect might have happened before shutdown. Mastra active sessions do not survive a process restart.
+Application SQLite migrations 3–13 add plans, tasks, task events, the `interrupted` status, task capability/output metadata, durable approvals and policy audit, atomic policy quota reservations, memory provenance events, labelled analysis runs, typed room collaboration history and its mode label, and scheduled workflow definitions and run history. The task event table records execution history. An app restart changes a persisted `running` task to `interrupted`; it does not replay work. Retry and Resume are explicit because a tool side effect might have happened before shutdown. Mastra active sessions do not survive a process restart.
 
 Memory is Markdown in the local data directory: individual agent files, room files, project memory, user preferences, important decisions, and per-task history. Mastra resolves a dynamic system prompt for a turn, and that callback rereads each applicable file from disk. New entries contain a what/when/why provenance block; migration 9 stores an append-only event row for each programmatic write or edit. Hand-edited Markdown is not parsed into a rigid schema, so edits remain readable on the next turn. The Memory Manager can inspect and edit each file.
 
@@ -93,4 +93,8 @@ Nebius Token Factory, OpenAI, Anthropic and Google model ids use Mastra's provid
 
 ## Task execution flow
 
-The existing task scheduler runs in-process and claims ready tasks up to the concurrency cap. It waits for dependencies to succeed, passes upstream output into the next task, applies retry/backoff and timeouts, and persists status transitions and events. Cancelling a plan aborts active work and cancels unfinished tasks. A restart does not replay a task. The same engine is not yet connected to a persistent cron scheduler or typed room collaboration protocol.
+The task scheduler runs in-process and claims ready tasks up to the concurrency cap. It waits for dependencies to succeed, passes upstream output into the next task, applies retry/backoff and timeouts, and persists status transitions and events. Cancelling a plan aborts active work and cancels unfinished tasks. A restart does not replay a task.
+
+The scheduled workflow service is another hot-reload-safe `globalThis` singleton in the same server. A five-field UTC cron expression is checked every 15 seconds. A due run advances its next occurrence and writes a history row before asking the Chief of Staff for a fresh plan; the resulting tasks enter the existing task engine and policy gate. Manual run, pause and resume use the same path. Startup marks a persisted run left in `running` as failed with a reason and does not replay it. SQLite write contention uses bounded retries. Definitions and history survive process restarts; the interval itself does not.
+
+Plan exports are generated from persisted task outputs. Markdown and HTML are created in the browser; HTML escapes output text. The PPTX route uses PptxGenJS to create an editable summary slide and task result slides, including each task's stored LIVE/MOCK label.

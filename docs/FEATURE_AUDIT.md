@@ -22,6 +22,8 @@
 - Spreadsheet analysis accepts CSV and XLSX. CSV parsing is local code; XLSX uses ExcelJS 4.4.0 (MIT). Server calculations provide row counts, numeric statistics, grouped values and chart-ready results. The analysis UI renders a bar chart and migration 10 stores each run with its LIVE/MOCK label.
 - Phase 5 stores typed room messages for delegation, questions, research sharing, challenges, verification and intermediate output. Agents can write them through the policy-gated `collaboration_message` tool. Initial responders can run in parallel or sequentially; handoffs are sequential, limited to two hops, deduplicate agents, and stop after eight responders or 48,000 accumulated response characters. Room pause aborts active work; resume permits new messages. Migrations 11 and 12 store typed collaboration history and its LIVE/MOCK label.
 - Agent model selection supports Nebius, OpenAI, Anthropic, Google, and an optional OpenAI-compatible endpoint. A deterministic task classifier applies optional research, coding and analysis routes; Mastra fallback arrays try configured models in order. Each new assistant message stores a LIVE/MOCK mode. The integration manager marks an integration LIVE only after a successful tool execution is recorded by the policy gate.
+- Phase 6 adds persistent five-field UTC cron schedules and run history through migration 13. An idempotent `globalThis` scheduler runs in the same server process, advances the next-run time before execution, retries transient SQLite busy writes, records failure details, marks interrupted runs failed on startup without replay, and can be manually run, paused or resumed from the Scheduled Workflows panel. Each occurrence drafts a fresh plan and submits tasks to the existing engine.
+- Task deliverables can be exported to Markdown, standalone HTML or editable PPTX. Exported task results retain the mode stored with the output; HTML content is escaped before download. PPTX generation uses PptxGenJS 4.0.1 (MIT).
 
 ## Partially implemented
 
@@ -44,7 +46,7 @@
 
 The planner and agent factory have no credentialed live-model verification in this workspace. Mid-run re-planning can update the instruction and keep, cancel or modify pending tasks; running and completed tasks remain unchanged, and replan actions are recorded as task events. There is no model-generated synthesis step; final output is a deterministic concatenation of successful task results. Seed roles are ordinary persisted registry records; dynamically created agent records are also persisted in SQLite and usable immediately. There is no scheduled workflow service or persistent job definition.
 
-There is no durable room pause/resume or post-restart room work recovery. A connected integration may be configured but stays MOCK until a successful gated action is recorded; this workspace has no model or integration credentials, so three LIVE integration demonstrations remain incomplete. Model routes are configured only in the environment and plan-level cost aggregation is missing. A scheduled workflows page is still missing.
+There is no durable room pause/resume or post-restart room work recovery. A connected integration may be configured but stays MOCK until a successful gated action is recorded; this workspace has no model or integration credentials, so three LIVE integration demonstrations remain incomplete. Model routes are configured only in the environment and plan-level cost aggregation is missing.
 
 ## Architectural limitations
 

@@ -1,0 +1,1 @@
+{"result":"PASS","scheduleCreated":true,"cron":"* * * * *","successfulRuns":4,"plansCreated":4,"runHistoryPersisted":true,"executionMode":"MOCK","schedulePausedAndDeleted":true,"note":"The temporary recurring smoke schedule was paused and deleted after four successful runs; generated mock plans remain in local execution history."}

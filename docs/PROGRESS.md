@@ -37,6 +37,11 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - Phase 5 model routing supports five providers and optional compatible endpoints, task-class routes, fallback chains and per-message mode labels. The integration verification script ran, but Nebius, Tavily, Browserbase and Composio were all MOCK because credentials or endpoint configuration were absent. Evidence: `docs/evidence/phase-5-integration-check.json`.
 - Phase 5 local app smoke passed: the natural-language proposal selected six agents, the app created the room immediately, pause/resume endpoints worked, and the temporary room was deleted. The running bootstrap returned four rooms and nine agents. Evidence: `docs/evidence/phase-5-room-smoke.json`.
 - Phase 5 validation after the room naming regression test: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings; `pnpm.cmd test` exit 0 with 28 passed and 0 failed. The 26-test full output is in `docs/evidence/phase-5-checks.txt`; the two added room proposal tests passed in the follow-up run.
+- Phase 6 adds migration 13 for scheduled workflow definitions and run history, five-field UTC cron parsing, pause/resume, success/failure recording, and an idempotent same-process scheduler. One recurring mock schedule ran four times, created four plans, and persisted four successful history rows before the temporary schedule was paused and deleted. Evidence: `docs/evidence/phase-6-scheduler-smoke.json`.
+- Manual run, pause, resume and delete are available in the Scheduled Workflows panel. Startup marks any persisted in-flight scheduled runs failed with a no-replay reason.
+- Phase 6 validation: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings; `pnpm.cmd test` exit 0 with 35 passed and 0 failed. Evidence: `docs/evidence/phase-6-checks.txt`.
+- Plan exports are available as Markdown, HTML and PPTX. PptxGenJS 4.0.1 (MIT) creates editable slides with task LIVE/MOCK labels. A scheduled mock task was exported through the running app and the resulting PPTX package was inspected: valid presentation ZIP, three slides. Evidence: `docs/evidence/phase-7-export-smoke.json`, `docs/evidence/phase-7-pptx-inspection.json`, and `docs/evidence/phase-7-real-export.pptx`.
+- The presentation-creation skill produced a five-slide presentation artifact and each slide was rendered and visually reviewed. The Spaces artifact is a verified live presentation; it is not a checked-in PPTX file.
 
 ## In progress
 
@@ -47,8 +52,8 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 
 ## Next
 
-1. Phase 5 implementation is complete, with live integration verification blocked by missing credentials and local room route smoke check not verified.
-2. Implement and validate Phase 6 scheduler and UI, then Phase 7 demonstrations and reproducibility evidence. Do not claim a live integration without a credentialed end-to-end run.
+1. Run the clean-clone reproducibility rehearsal, then finish Phase 7 docs and commits.
+2. The seven final business demonstrations and unrelated-business live evaluation require provider and integration credentials. No mock output will be reported as a final demonstration.
 
 ## Known issues
 
@@ -56,7 +61,7 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
 - Planner and agent factory live model generation are not credential-verified; planner mock mode uses deterministic generic tasks and the factory uses a template-based agent draft. Synthesis is deterministic and does not make a second model call.
-- Room protocol and provider routing are present, but room pause/restart recovery and exact token budgets are incomplete. Persistent scheduled workflows and requested demonstrations remain incomplete.
+- Room protocol and provider routing are present, but room pause/restart recovery and exact token budgets are incomplete. Requested final demonstrations and the clean-clone rehearsal remain incomplete.
 - Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skill and memory settings still need integration with the Phase 4 managers.
 
 ## Decisions made
@@ -78,7 +83,9 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 | 8 skills | Met (eight built-in SKILL.md files and loader) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
 | 3 live integrations | Not met (all four checks returned MOCK; credentials absent) | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
 | 3 permission levels | Met (Ask First, Controlled Access, Full Access) | `docs/evidence/phase-3-policy-gate.txt` |
-| Scheduled workflows | Not met; Phase 6 | `docs/FEATURE_AUDIT.md` |
+| Scheduled workflows | Met for persistent cron, manual run, pause/resume, failure history and restart reconciliation | `docs/evidence/phase-6-scheduler-smoke.json`, `tests/scheduled-run.test.mjs`, `tests/migration.test.mjs` |
+| Markdown and HTML deliverable export | Met | `tests/export.test.mjs` |
+| Real presentation export | Met (editable PPTX generated by app; skill produced a five-slide artifact) | `docs/evidence/phase-7-pptx-inspection.json`; presentation artifact |
 | Approval centre | Met for local single-user operation | `docs/evidence/phase-3-policy-gate.txt` |
 | Execution history | Met for task engine event history | `tests/task-engine.test.mjs` |
 | Failure recovery demonstrated | Met | `docs/evidence/phase-1-restart-recovery.txt` |
