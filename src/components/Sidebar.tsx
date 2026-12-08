@@ -1,7 +1,7 @@
 "use client";
 
 import clsx from "clsx";
-import { ListTodo, MoreHorizontal, PanelLeft, Pin, Plug, Plus, Search, Settings, ShieldCheck, X } from "lucide-react";
+import { BarChart3, BookOpen, ListTodo, MoreHorizontal, PanelLeft, Pin, Plug, Plus, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { timeLabel } from "@/lib/client/format";
@@ -195,6 +195,15 @@ function SidebarFooter() {
       </IconButton>
       <IconButton label="Approval centre" onClick={() => setPanel({ kind: "approvals" })}>
         <ShieldCheck size={18} />
+      </IconButton>
+      <IconButton label="Memory manager" onClick={() => setPanel({ kind: "memory" })}>
+        <BookOpen size={18} />
+      </IconButton>
+      <IconButton label="Skills and tools" onClick={() => setPanel({ kind: "skills" })}>
+        <Sparkles size={18} />
+      </IconButton>
+      <IconButton label="Spreadsheet analysis" onClick={() => setPanel({ kind: "analysis" })}>
+        <BarChart3 size={18} />
       </IconButton>
       <IconButton label="Connections" onClick={() => setPanel({ kind: "connections" })}>
         <Plug size={18} />

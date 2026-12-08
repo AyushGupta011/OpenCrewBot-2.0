@@ -18,7 +18,7 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - Phase 1 follow-ups: added schema migration 4 for the `interrupted` task status without dropping existing task or event rows; restart recovery no longer replays running tasks; explicit Retry and Resume actions are present.
 - Verified actual process-kill recovery while a deliberately delayed task was running. The restarted dashboard showed `interrupted`, restart details, event history, Retry and Resume. Evidence: `docs/evidence/phase-1-restart-recovery.txt`.
 - Installed Mastra versions, workflow persistence/parallel/suspend/resume capabilities, model fallback/selection, and the reason for the application-owned runner are recorded in `docs/DECISIONS.md`.
-- Direct dependency licenses and the built-in test runner license are recorded in `docs/LICENSES.md`. No new third-party package was added.
+- Direct dependency licenses and the built-in test runner license are recorded in `docs/LICENSES.md`. Phase 4 added ExcelJS 4.4.0 (MIT) for XLSX parsing; its license is recorded.
 - `docs/FEATURE_AUDIT.md` now has a separate Architectural limitations section documenting the process-local event bus/sessions and same-process execution requirement.
 - Phase 2 foundation: added a Zod plan schema, capability and dependency validation, one correction attempt, mock-labelled planner drafts, a reviewed agent factory flow, capability-aware persisted agent records, and deterministic aggregation of succeeded task outputs.
 - Added five general-purpose seed roles to the persisted registry and verified the workspace has eight seeded agents. Saved a ninth agent, Evidence Reviewer, through the UI and confirmed it opened in a direct chat without a restart.
@@ -28,17 +28,23 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - Completed remaining Phase 2 recovery paths: after retries are exhausted, the Chief of Staff recovery callback selects another registered agent with the required capabilities and reassigns the task, or keeps a failed task as a labelled partial result so downstream work can proceed. Synthesis reports failed task reasons alongside successful outputs.
 - Replaced the one-task mock draft with a deterministic multi-task mock plan. With every provider/integration key absent, a test runs planning, parallel work, an approval hold, a real temporary Markdown memory write, and a consolidated `[MOCK]` result.
 - Phase 2 recovery and no-key mock evidence: `docs/evidence/phase-2-recovery-and-mock.txt`. The tests for agent reassignment and partial continuation inject the recovery planner stub; neither relies on a live model.
+- Phase 3 central policy gate, durable approval centre, audit actor records, credential encryption and atomic Controlled Access quota reservations are complete and pushed in commit `eeb63ff`.
+- Phase 4 memory scopes use Markdown for agent, room, project, preferences, decisions and task history. Prompts reread applicable files from disk. New entries include what/when/why and append-only SQLite provenance; the Memory Manager edits each scope.
+- Phase 4 ships eight general-purpose skills; prompts include only the skill index and agents load instructions on demand. Custom skills can be added through the Skills and Tools panel without restart.
+- CSV and XLSX analysis computes numeric statistics and group totals on the server, stores results with a LIVE/MOCK label, and renders a bar chart. ExcelJS 4.4.0 MIT was added and recorded in `docs/LICENSES.md`.
+- Phase 4 evidence: `docs/evidence/phase-4-memory-skills-analysis.txt`.
 
 ## In progress
 
 - Phase 3 policy gate, durable approvals, audit log and credential encryption are implemented and verified. Evidence: `docs/evidence/phase-3-policy-gate.txt`.
 - Step 0/Phase 1 checks have passed: `pnpm.cmd exec tsc --noEmit` exit 0, `pnpm.cmd lint` exit 0, and `pnpm.cmd test` exit 0 with 10 tests passed. Evidence: `docs/evidence/phase-1-checks.txt`.
 - Phase 2 checks: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `pnpm.cmd test` exit 0 with 19 passed and 0 failed. The new test suite also covers the complete all-keys-absent mock flow and both failure recovery paths. Evidence: `docs/evidence/phase-2-recovery-and-mock.txt` and `docs/evidence/phase-2-planner-smoke.txt`.
+- Phase 4 checks passed: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with the same four existing warnings; `pnpm.cmd test` exit 0 with 24 passed and 0 failed. The app's bootstrap, memory, skills and analysis routes returned 200. A supplied sample CSV produced a LIVE analysis with 3 rows, revenue sum 400 and two groups; the result was saved to history.
 
 ## Next
 
-1. Implement Phase 4 memory scopes, provenance, skill loader and computed spreadsheet analysis.
-2. Complete Phases 5–7 in priority order, recording missing credentials and unverified LIVE claims.
+1. Finish Phase 5 collaboration rooms, integrations and multi-provider model routing; live integration evidence remains blocked on credentials.
+2. Complete Phase 6 scheduler and UI, then Phase 7 demonstrations and evidence. Do not claim a live integration without an end-to-end credentialed run.
 
 ## Known issues
 
@@ -46,8 +52,8 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
 - Planner and agent factory live model generation are not credential-verified; planner mock mode uses deterministic generic tasks and the factory uses a template-based agent draft. Synthesis is deterministic and does not make a second model call.
-- Central policy gate, scoped memory, skills, spreadsheet analysis, typed room protocol, live integrations, provider routing, persistent scheduler, and requested demonstrations remain incomplete.
-- Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skills and memory settings will need to connect to the Phase 4 skills and memory managers.
+- Typed room protocol, live integrations, provider routing, persistent scheduler and requested demonstrations remain incomplete.
+- Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skill and memory settings still need integration with the Phase 4 managers.
 
 ## Decisions made
 
@@ -64,8 +70,8 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 | 4 rooms | Not met (1 existing room) | `docs/FEATURE_AUDIT.md` |
 | Dynamic agent creation | Met (reviewed spec saved and immediately usable) | `docs/evidence/phase-2-planner-smoke.txt` |
 | Parallel execution | Met for plan tasks | `tests/task-engine.test.mjs` |
-| Individual and shared project memory | Not met (individual bot Markdown only) | `docs/ARCHITECTURE_BASELINE.md` |
-| 8 skills | Not met | `docs/FEATURE_AUDIT.md` |
+| Individual and shared project memory | Met (agent, room and project Markdown plus provenance log) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
+| 8 skills | Met (eight built-in SKILL.md files and loader) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
 | 3 live integrations | Not met (none credential-verified) | `docs/NEEDS_FROM_AUTHOR.md` |
 | 3 permission levels | Met (Ask First, Controlled Access, Full Access) | `docs/evidence/phase-3-policy-gate.txt` |
 | Scheduled workflows | Not met | `docs/FEATURE_AUDIT.md` |

@@ -1,7 +1,8 @@
 import type { Bot } from "@/lib/shared/types";
-import { memoryForPrompt } from "./memory-files";
+import { memoryForPrompt } from "./scoped-memory";
+import { skillIndexForPrompt } from "./skills";
 
-export function systemPrompt(bot: Bot, capabilities: string[], toolInstructions: string[]): string {
+export function systemPrompt(bot: Bot, capabilities: string[], toolInstructions: string[], conversationId?: string): string {
   const today = new Date().toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
   const sections: string[] = [];
 
@@ -25,14 +26,16 @@ export function systemPrompt(bot: Bot, capabilities: string[], toolInstructions:
   );
 
   if (capabilities.length) sections.push(`## What you can do\n${capabilities.map((c) => `- ${c}`).join("\n")}`);
+  const skillIndex = skillIndexForPrompt();
+  if (skillIndex) sections.push(`## Skills you can load with load_skill\n${skillIndex}`);
 
   if (bot.tools.memory) {
-    const { text, truncated } = memoryForPrompt(bot.id);
+    const { text, truncated } = memoryForPrompt(bot.id, conversationId);
     sections.push(
       [
         "## Your memory (MEMORY.md)",
-        "These are your own notes from earlier conversations. Use them; don't recite them.",
-        "Save durable facts with memory_add (preferences, decisions, ongoing projects). Fix or remove stale lines with memory_edit. Never store passwords or keys.",
+        "These Markdown files are read fresh from disk for each model turn. Use them; don't recite them.",
+        "Save durable facts with memory_add and include what the fact is and why it matters. Room memory is shared with that room; project memory, user preferences and decisions are shared. Never store passwords or keys.",
         "",
         text || "(empty so far)",
         truncated ? "\n(MEMORY.md is longer than this; older lines are cut off. Tidy it with memory_edit.)" : "",

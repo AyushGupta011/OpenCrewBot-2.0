@@ -19,6 +19,7 @@ This inventory lists the dependencies declared directly in `package.json`. Versi
 | `@types/node` | 20.19.43 | MIT | development |
 | `@types/react` | 19.3.0 | MIT | development |
 | `@types/react-dom` | 19.3.0 | MIT | development |
+| `exceljs` | 4.4.0 | MIT | runtime |
 | `clsx` | 2.1.1 | MIT | runtime |
 | `eslint` | 9.39.5 | MIT | development |
 | `eslint-config-next` | 16.4.0 | MIT | development |
@@ -39,4 +40,4 @@ Tests use Node.js `node:test`, part of Node.js v22.14.0, distributed under the M
 
 ## Dependency changes
 
-No new third-party dependency has been added through Phase 3. Any later dependency must be checked against its package license and added to this inventory before it is used.
+ExcelJS 4.4.0 was added in Phase 4 to parse XLSX workbooks on the server. Its npm and upstream package metadata declare MIT; no other third-party package was added in Phase 4.

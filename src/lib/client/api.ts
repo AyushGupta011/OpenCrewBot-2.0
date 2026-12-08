@@ -40,6 +40,18 @@ export interface Bootstrap {
   liveViews: Record<string, string>;
 }
 
+export type MemoryScope = "agent" | "room" | "project" | "preferences" | "decisions" | "task";
+export interface MemoryCatalogItem { scope: MemoryScope; scopeId: string; label: string }
+export interface SkillSummary { slug: string; name: string; description: string; source: "built-in" | "custom" }
+export interface AnalysisResult {
+  id: string;
+  mode: "LIVE" | "MOCK";
+  fileName: string; rowCount: number; columns: string[];
+  statistics: { column: string; count: number; sum: number; mean: number; min: number; max: number }[];
+  groups: { label: string; count: number; value: number }[];
+  chart: { title: string; labels: string[]; values: number[] };
+}
+
 export const api = {
   bootstrap: () => call<Bootstrap>("/api/bootstrap"),
   models: (refresh = false) => call<{ models: ModelOption[] }>(`/api/models${refresh ? "?refresh=1" : ""}`),
@@ -49,6 +61,14 @@ export const api = {
   deleteBot: (id: string) => call(`/api/bots/${id}`, { method: "DELETE" }),
   getMemory: (id: string) => call<{ content: string; path: string; limit: { lines: number; bytes: number } }>(`/api/bots/${id}/memory`),
   saveMemory: (id: string, content: string) => call<{ content: string }>(`/api/bots/${id}/memory`, { method: "PUT", json: { content } }),
+  memoryCatalog: () => call<{ catalog: MemoryCatalogItem[]; events: { id: string; scope: string; scopeId: string; action: string; what: string; why: string; createdAt: string }[] }>("/api/memory"),
+  memory: (scope: MemoryScope, scopeId: string) => call<{ selected: { scope: MemoryScope; scopeId: string; content: string } }>(`/api/memory?scope=${scope}&scopeId=${encodeURIComponent(scopeId)}`),
+  saveScopedMemory: (scope: MemoryScope, scopeId: string, content: string) => call<{ content: string }>("/api/memory", { method: "PUT", json: { scope, scopeId, content } }),
+  skills: () => call<{ skills: SkillSummary[] }>("/api/skills"),
+  addSkill: (input: { name: string; description: string; instructions: string }) => call<{ skill: SkillSummary }>("/api/skills", { method: "POST", json: input }),
+  loadSkill: (slug: string) => call<{ content: string }>(`/api/skills/${encodeURIComponent(slug)}`),
+  analyzeFile: (input: { fileName: string; contentBase64: string }) => call<AnalysisResult>("/api/analysis", { method: "POST", json: input }),
+  analysisRuns: () => call<{ runs: AnalysisResult[] }>("/api/analysis"),
   createRoom: (input: RoomInput) => call<{ room: Room }>("/api/rooms", { method: "POST", json: input }),
   updateRoom: (id: string, patch: Partial<RoomInput>) => call<{ room: Room }>(`/api/rooms/${id}`, { method: "PATCH", json: patch }),
   deleteRoom: (id: string) => call(`/api/rooms/${id}`, { method: "DELETE" }),

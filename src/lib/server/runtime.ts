@@ -103,7 +103,12 @@ async function buildRuntime(bot: Bot): Promise<BotRuntime> {
   const agent = new Agent({
     id: `bot-${bot.id}`,
     name: bot.name,
-    instructions: () => systemPrompt(holder.bot, capabilities, builtIn.instructions),
+    instructions: ({ requestContext }) => {
+      const threadId = requestContext.get("mastra__threadId");
+      const parts = typeof threadId === "string" ? threadId.split(":") : [];
+      const conversationId = parts.length >= 2 ? `${parts[0]}:${parts[1]}` : undefined;
+      return systemPrompt(holder.bot, capabilities, builtIn.instructions, conversationId);
+    },
     model: isMock() ? createMockModel(bot.name) : () => `nebius/${holder.bot.model}`,
     tools: gateTools({ ...connectors.tools, ...builtIn.tools }, bot),
     memory,

@@ -32,7 +32,7 @@ Use Node.js's built-in `node:test` runner. It is part of the installed Node.js r
 
 ## Versioned SQLite migrations
 
-Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows. Migration 5 adds task capability and expected-output columns with safe defaults. Migration 6 adds durable approvals and policy audit, migration 7 adds atomic action-limit reservations, and migration 8 records the audit actor. The disposable legacy database test checks preservation of existing rows, foreign keys, task history, policy tables and new columns.
+Preserve the existing tables and data by keeping the current base-schema creation idempotent. Migration 3 creates plans, tasks and task_events. Migration 4 reconstructs the tasks table to add `interrupted` to its constrained status set while copying task rows and task event rows. Migration 5 adds task capability and expected-output columns with safe defaults. Migration 6 adds durable approvals and policy audit, migration 7 adds atomic action-limit reservations, migration 8 records the audit actor, migration 9 adds the append-only memory provenance log, and migration 10 adds labelled analysis run history. The disposable legacy database test checks preservation of existing rows, foreign keys, task history, policy tables and new columns.
 
 ## Phase 3 policy gate
 
@@ -43,6 +43,14 @@ Controlled Access action limits use a SQLite insert-select reservation instead o
 The approval centre is available in the existing app shell. Approval rows are stored before the UI shows their preview and survive process restart. Audit rows identify the agent or local user as the actor. The product has one local owner and no account system, so “user” is the only human actor available in this deployment model.
 
 MCP bearer tokens and all configured headers are encrypted with AES-256-GCM using a key derived from `OPENCREWBOT_ENCRYPTION_KEY`. Existing plaintext MCP settings migrate on read when that key is configured. The key must be supplied outside source control and remain stable; a wrong key prevents decryption. Composio OAuth credentials stay with Composio, not in this database. Browser automation is denied in Controlled Access because the current browser API cannot prove every click remains on an allowed domain; Ask First and Full Access still pass through the central wrapper.
+
+## Phase 4 memory, skills and data analysis
+
+Keep memory in Markdown files because people can inspect and correct those files with ordinary tools. Scopes are individual agent, room, project, user preferences, decisions and historical task. New agent-written entries include what, when and why in the file; `memory_events` records append-only provenance metadata. The prompt reads applicable files from disk whenever Mastra resolves instructions, including the current room or task scope. Parsing is intentionally not required: hand-edited Markdown is passed through as text.
+
+Skills are `SKILL.md` files. The prompt includes only each skill's slug and description. Full instructions are read from the file when an agent calls `load_skill`. The eight shipped skills use general business guidance. Custom skills are stored under the local data directory and become available on the next prompt/tool call without a restart.
+
+Use ExcelJS 4.4.0 (MIT) to read XLSX files. CSV parsing remains local code. The analysis path calculates numeric summaries and grouped totals on the server, then stores the result and its LIVE/MOCK label in SQLite; the UI draws a chart from those calculated values. This adds a runtime dependency but no external service or per-file fee. File uploads are capped at 5 MB and 50,000 rows.
 
 ## Sources checked
 

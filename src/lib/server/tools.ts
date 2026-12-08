@@ -6,11 +6,14 @@ import { createTavilyCrawlTool, createTavilyExtractTool, createTavilySearchTool 
 import { QuickJsCodeModeTransport } from "@mastra/quickjs";
 import { z } from "zod";
 import type { Bot, Source } from "@/lib/shared/types";
-import { appendMemory, editMemory } from "./memory-files";
+import { editMemory } from "./memory-files";
 import { publish } from "./bus";
 import { keys } from "./config";
 import { mcpServerNames } from "./connectors";
 import { classifyToolCategory, gateTools } from "./policy-gate";
+import { appendScopedMemory, type MemoryScope } from "./scoped-memory";
+import { loadSkill } from "./skills";
+import { analyzeSpreadsheet } from "./data-analysis";
 
 export const CODE_MODE_TOOL = "execute_typescript";
 
@@ -23,11 +26,24 @@ function memoryTools(botId: string): ToolsInput {
       inputSchema: z.object({
         note: z.string().min(1).describe("The fact, as one short sentence."),
         section: z.string().optional().describe("Optional heading to file it under, e.g. 'About the person' or 'Projects'."),
+        scope: z.enum(["agent", "room", "project", "preferences", "decisions", "task"]).default("agent").describe("Where the fact belongs. Use room only in a room conversation."),
+        why: z.string().optional().describe("Why this matters and the source message or task."),
       }),
-      execute: async ({ note, section }) => {
-        appendMemory(botId, note, section);
+      execute: async ({ note, section, scope, why }, context) => {
+        const threadId = (context as { agent?: { threadId?: string } } | undefined)?.agent?.threadId ?? "";
+        let scopeId = "default";
+        if (scope === "agent") scopeId = botId;
+        if (scope === "room") {
+          if (!threadId.startsWith("room:")) throw new Error("Room memory can only be written from that room's conversation.");
+          scopeId = threadId.split(":")[1];
+        }
+        if (scope === "task") {
+          if (!threadId.startsWith("task:")) throw new Error("Task memory can only be written during a task run.");
+          scopeId = threadId.split(":")[1];
+        }
+        await appendScopedMemory(scope as MemoryScope, scopeId, section ? `## ${section}\n${note}` : note, why || `Current conversation ${threadId || "direct chat"}`);
         publish({ type: "memory-changed", botId });
-        return { saved: true };
+        return { saved: true, scope };
       },
     }),
     memory_edit: createTool({
@@ -37,7 +53,11 @@ function memoryTools(botId: string): ToolsInput {
       inputSchema: z.object({ find: z.string().min(1), replace: z.string() }),
       execute: async ({ find, replace }) => {
         const result = editMemory(botId, find, replace);
-        if (result.ok) publish({ type: "memory-changed", botId });
+        if (result.ok) {
+          const { appendMemoryEvent } = await import("./db");
+          await appendMemoryEvent({ scope: "agent", scopeId: botId, action: "edited", what: "Agent edited its individual memory file", why: `memory_edit matched ${find.length} characters and replaced them.` });
+          publish({ type: "memory-changed", botId });
+        }
         return result;
       },
     }),
@@ -65,6 +85,20 @@ export function buildTools(bot: Bot): BotToolset {
   const tools: ToolsInput = {};
   const instructions: string[] = [];
   const capabilities: string[] = [];
+
+  tools.load_skill = createTool({
+    id: "load_skill",
+    description: "Load the full instructions for one listed capability. The system prompt contains only the short skill index; load a skill before applying its specialized process.",
+    inputSchema: z.object({ slug: z.string().min(1).max(64).describe("The slug shown in the skill index.") }),
+    execute: async ({ slug }) => ({ skill: loadSkill(slug) }),
+  });
+  tools.analyze_spreadsheet = createTool({
+    id: "analyze_spreadsheet",
+    description: "Compute row counts, numeric statistics and group aggregations from a supplied CSV or XLSX file. These are computed from file cells, not estimated. Return the chart-ready grouping values.",
+    inputSchema: z.object({ fileName: z.string().min(1).max(120), contentBase64: z.string().min(1).max(7_000_000), groupBy: z.string().optional(), valueColumn: z.string().optional() }),
+    execute: async (input) => ({ mode: "LIVE", ...(await analyzeSpreadsheet(input)) }),
+  });
+  capabilities.push("Analyze supplied .csv and .xlsx files with analyze_spreadsheet. Counts, statistics and grouped values are computed from the file data on the server.");
 
   if (bot.tools.webSearch && keys.tavily()) {
     Object.assign(tools, webTools());

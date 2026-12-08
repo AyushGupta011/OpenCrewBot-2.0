@@ -9,6 +9,7 @@ export class PolicyDeniedError extends Error {
 
 export function classifyToolCategory(toolName: string): ToolCategory | null {
   if (["web_search", "read_page", "crawl_site", "ask_user"].includes(toolName)) return "read";
+  if (["load_skill", "analyze_spreadsheet"].includes(toolName)) return "read";
   if (toolName === "execute_typescript") return "execute";
   if (toolName.startsWith("COMPOSIO_")) return /SEARCH_TOOLS|GET_TOOL_SCHEMAS/.test(toolName) ? "read" : "mcp";
   if (toolName.startsWith("mcp_")) {

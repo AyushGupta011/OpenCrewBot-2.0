@@ -1,0 +1,23 @@
+Phase 4 memory, skills and spreadsheet analysis
+Date: 2026-12-09 (Asia/Calcutta)
+
+Checks run
+- pnpm.cmd exec tsc --noEmit: exit 0.
+- pnpm.cmd lint: exit 0; four existing warnings remain in .github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs.
+- pnpm.cmd test: 24 passed, 0 failed.
+- Local API smoke: bootstrap, /api/memory, /api/skills and /api/analysis returned HTTP 200.
+
+Memory test evidence
+- `tests/memory.test.mjs` verifies a system prompt includes the current Markdown memory, a manual edit changes the next prompt, room and task writes create provenance events, and a separate Node process reads the edited memory after restart.
+- Test data uses an isolated temporary data directory and contains no credential values.
+
+Skills evidence
+- Eight built-in SKILL.md files are listed by `/api/skills`.
+- `load_skill` returns full instructions only when requested. Custom skills are written under the local data directory and appear in the next skill index read.
+
+Spreadsheet evidence
+- `tests/data-analysis.test.mjs` calculates totals from both CSV and generated XLSX content and covers quoted commas and malformed quoted fields.
+- The local analysis API received a three-row sample-sales CSV. It returned label LIVE, row count 3, revenue sum 400, and two groups; the persisted analysis history then contained one record.
+- The initial smoke request used literal backslash-newline text and was rejected with HTTP 400. The corrected request used actual newline characters and succeeded with HTTP 200.
+
+ExcelJS 4.4.0 is MIT licensed; the package was added to `docs/LICENSES.md`. No external data provider was used for the spreadsheet calculation.

@@ -1,6 +1,6 @@
 # Architecture
 
-This describes the current implementation after Phase 2 foundation work. Unfinished pieces are called out explicitly.
+This describes the current implementation through Phase 4. Unfinished pieces are called out explicitly.
 
 ## Components
 
@@ -12,7 +12,10 @@ flowchart LR
   SVC --> RT[Mastra AgentController runtime]
   RT --> MASTRA[(Mastra LibSQL storage)]
   RT --> TOOLS[Built-in and connector tools]
-  RT --> MEM[Markdown agent memory]
+  RT --> MEM[Scoped Markdown memory]
+  RT --> SK[SKILL.md loader]
+  UI --> ANALYSIS[CSV/XLSX analysis]
+  ANALYSIS --> DB
   SVC --> ENG[Task engine singleton]
   ENG --> DB
   ENG --> RT
@@ -51,7 +54,7 @@ sequenceDiagram
   Engine-->>UI: Publish tasks-changed event
 ```
 
-Plan task fields include description, required capabilities, assigned agent, dependencies, approval flag and expected output. The planner retry is limited to one correction attempt after code validation fails. Mid-run plan modification is not yet implemented. Task output aggregation uses persisted successful task outputs and does not invent missing results.
+Plan task fields include description, required capabilities, assigned agent, dependencies, approval flag and expected output. The planner retry is limited to one correction attempt after code validation fails. Mid-run replanning can change the instruction and keep, modify or cancel pending tasks; active and completed tasks are left intact. Task output aggregation uses persisted successful task outputs and reports exhausted failures rather than inventing missing results.
 
 ## Data and recovery
 
@@ -67,13 +70,15 @@ flowchart TB
   Model --> AgentTurn[AgentController session in process memory]
 ```
 
-Application SQLite migrations 3–5 add plans, tasks, task events, the `interrupted` status, and task capability/output metadata. The task event table records execution history. An app restart changes a persisted `running` task to `interrupted`; it does not replay work. Retry and Resume are explicit because a tool side effect might have happened before shutdown. Mastra active sessions and pending chat approvals do not survive a process restart.
+Application SQLite migrations 3–10 add plans, tasks, task events, the `interrupted` status, task capability/output metadata, durable approvals and policy audit, atomic policy quota reservations, memory provenance events, and labelled analysis runs. The task event table records execution history. An app restart changes a persisted `running` task to `interrupted`; it does not replay work. Retry and Resume are explicit because a tool side effect might have happened before shutdown. Mastra active sessions do not survive a process restart.
 
-The current Markdown memory is per-agent. It is read from disk when the system prompt is built. Shared room, project, user preference, decision and historical task scopes with provenance are not implemented.
+Memory is Markdown in the local data directory: individual agent files, room files, project memory, user preferences, important decisions, and per-task history. Mastra resolves a dynamic system prompt for a turn, and that callback rereads each applicable file from disk. New entries contain a what/when/why provenance block; migration 9 stores an append-only event row for each programmatic write or edit. Hand-edited Markdown is not parsed into a rigid schema, so edits remain readable on the next turn. The Memory Manager can inspect and edit each file.
+
+Skills are `skills/<slug>/SKILL.md` files, with custom skills under the local data directory. Prompts include only a short index; `load_skill` reads the full Markdown only when requested. Spreadsheet uploads go to the server-side CSV/XLSX analyzer, which computes summaries and grouped totals before storing a labelled analysis run and returning chart-ready values to the UI.
 
 ## Tools and permissions
 
-The existing runtime creates built-in tools and MCP/Composio connector tools for each agent. Mastra session categories currently allow read/edit/other and ask before MCP or execute actions unless the agent has Full access. This is not the required single application policy gate. Some paths, including memory writes, do not pass through one central policy service. There is no Controlled Access tier, durable approval center, credential encryption, append-only security audit log, or test proving that a rejected external side effect never ran.
+The runtime creates built-in, MCP and Composio tools for each agent and wraps their executors in the policy gate. The browser controller has a separate tool surface; its tools receive the same wrapper. Ask First uses durable approval rows, Controlled Access checks tool/domain/atomic quota limits, and Full Access runs through the gate and audit log. Local MCP tokens and headers are encrypted with an environment key. Controlled Access blocks browser tools because the current API cannot enforce the allowed domain after navigation.
 
 ## Integrations and model status
 

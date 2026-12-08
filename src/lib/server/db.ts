@@ -8,7 +8,7 @@ import type { PlanRecord, TaskRecord } from "./task-engine-core";
 import type { PlanStatus, TaskStatus } from "@/lib/shared/types";
 
 const g = globalThis as unknown as { __opencrewbotDb?: { url: string; schema?: number; client: Promise<Client> } };
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 10;
 const LEGACY_SCHEMA_VERSION = 2;
 
 async function open(): Promise<Client> {
@@ -183,6 +183,34 @@ async function open(): Promise<Client> {
     await client.batch([
       "ALTER TABLE policy_audit ADD COLUMN actor TEXT NOT NULL DEFAULT 'agent'",
       "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (8, datetime('now'))",
+    ], "write");
+  }
+  if (version < 9) {
+    await client.batch([
+      `CREATE TABLE memory_events (
+        id TEXT PRIMARY KEY,
+        scope TEXT NOT NULL,
+        scope_id TEXT NOT NULL,
+        action TEXT NOT NULL,
+        what TEXT NOT NULL,
+        why TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX memory_events_by_scope ON memory_events (scope, scope_id, created_at)",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (9, datetime('now'))",
+    ], "write");
+  }
+  if (version < 10) {
+    await client.batch([
+      `CREATE TABLE analysis_runs (
+        id TEXT PRIMARY KEY,
+        file_name TEXT NOT NULL,
+        mode TEXT NOT NULL CHECK (mode IN ('LIVE','MOCK')),
+        result TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      "CREATE INDEX analysis_runs_by_created ON analysis_runs (created_at)",
+      "INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (10, datetime('now'))",
     ], "write");
   }
   return client;
@@ -577,4 +605,24 @@ export async function reservePolicyAction(botId: string, since: string, limit: n
 export async function listPolicyAudit(limit = 200): Promise<Array<{ id: string; approvalId: string | null; botId: string; conversationId: string | null; toolName: string; actor: string; decision: string; result: string; details: Record<string, unknown>; createdAt: string }>> {
   const rows = await (await db()).execute({ sql: "SELECT * FROM policy_audit ORDER BY created_at DESC LIMIT ?", args: [limit] });
   return rows.rows.map((row) => ({ id: String(row.id), approvalId: row.approval_id === null ? null : String(row.approval_id), botId: String(row.bot_id), conversationId: row.conversation_id === null ? null : String(row.conversation_id), toolName: String(row.tool_name), actor: String(row.actor), decision: String(row.decision), result: String(row.result), details: JSON.parse(String(row.details)) as Record<string, unknown>, createdAt: String(row.created_at) }));
+}
+
+export async function appendMemoryEvent(event: { scope: string; scopeId: string; action: string; what: string; why: string }): Promise<void> {
+  await (await db()).execute({ sql: "INSERT INTO memory_events (id, scope, scope_id, action, what, why, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", args: [randomUUID(), event.scope, event.scopeId, event.action, event.what.slice(0, 500), event.why.slice(0, 500), new Date().toISOString()] });
+}
+
+export async function listMemoryEvents(limit = 200): Promise<Array<{ id: string; scope: string; scopeId: string; action: string; what: string; why: string; createdAt: string }>> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM memory_events ORDER BY created_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((row) => ({ id: String(row.id), scope: String(row.scope), scopeId: String(row.scope_id), action: String(row.action), what: String(row.what), why: String(row.why), createdAt: String(row.created_at) }));
+}
+
+export async function saveAnalysisRun(fileName: string, mode: "LIVE" | "MOCK", result: unknown): Promise<string> {
+  const id = randomUUID();
+  await (await db()).execute({ sql: "INSERT INTO analysis_runs (id, file_name, mode, result, created_at) VALUES (?, ?, ?, ?, ?)", args: [id, fileName.slice(0, 120), mode, JSON.stringify(result), new Date().toISOString()] });
+  return id;
+}
+
+export async function listAnalysisRuns(limit = 50): Promise<Array<{ id: string; fileName: string; mode: "LIVE" | "MOCK"; result: Record<string, unknown>; createdAt: string }>> {
+  const rows = await (await db()).execute({ sql: "SELECT * FROM analysis_runs ORDER BY created_at DESC LIMIT ?", args: [limit] });
+  return rows.rows.map((row) => ({ id: String(row.id), fileName: String(row.file_name), mode: String(row.mode) as "LIVE" | "MOCK", result: JSON.parse(String(row.result)) as Record<string, unknown>, createdAt: String(row.created_at) }));
 }
