@@ -23,6 +23,7 @@ API smoke check:
 - GET /api/plans/{id} returned HTTP 200; the task and plan reached succeeded and the event history recorded dependencies_satisfied, task_started, and task_succeeded.
 - The task output identified the scripted mock model. No live model or external integration was used.
 - The isolated test data directory and Next build output were removed after the check. Port 3000 was not stopped or modified.
+- A separate disposable legacy database with the pre-existing bots, rooms, messages, settings, and conversations tables was passed through the actual `db()` initialization. The sentinel bot row remained present, schema version 3 was recorded, and the `tasks` table existed afterward.
 
 Runtime warnings:
 - Node 22.14.0 prints an ExperimentalWarning for TypeScript type stripping and a MODULE_TYPELESS_PACKAGE_JSON warning while loading the scheduler module in the built-in test runner.

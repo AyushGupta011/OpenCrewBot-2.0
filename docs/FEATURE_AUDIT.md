@@ -12,7 +12,7 @@
 - Chat supports Mastra tool approval cards, ask-user question cards, and a Stop action. The current data has one room, Studio.
 - On startup, `boot()` marks persisted streaming messages as stopped with an interruption note. This is cleanup, not task resumption.
 - Phase 1 adds a validated plan/task API and task dashboard. Plans can run dependency-aware tasks concurrently through the existing agent runtime, with status history, approval holds, retries, timeouts, and cancellation. The task scheduler is a hot-reload-safe `globalThis` singleton in the Next.js server process.
-- SQLite schema migration 3 adds `plans`, `tasks` and `task_events`. The migration ledger retains the existing schema as version 2 and applies the task schema only when version 3 is missing.
+- SQLite schema migration 3 adds `plans`, `tasks` and `task_events`. The migration ledger retains the existing schema as version 2 and applies the task schema only when version 3 is missing. A disposable legacy database check confirmed an existing bot row survived initialization.
 - The built-in Node.js test runner covers scheduler ordering, concurrency, retry, timeout, cancellation and stale-running-task recovery.
 
 ## Partially implemented
