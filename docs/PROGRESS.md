@@ -1,6 +1,16 @@
 # Progress
 
-Updated: 2026-12-08
+Updated: 2026-12-09
+
+## Phase 1 evidence audit
+
+| Check | Done | Evidence |
+| --- | --- | --- |
+| Direct chat `Loading messages…` failure | Yes. Failed loads now render a retryable error and success clears it. | `tests/chat-loading.test.mjs`, `docs/evidence/phase-1-checks.txt` |
+| Real kill/restart recovery with `interrupted` status and Retry/Resume | Yes. The delayed running task was interrupted by killing the server; restart showed the reason, event history and both controls, with no automatic replay. | `docs/evidence/phase-1-restart-recovery.txt` |
+| Phase 1 engine and legacy migration tests | Yes. Dependency output handoff, parallel overlap/concurrency cap, retry/backoff, timeout, task and plan cancellation, restart recovery, explicit resume, and legacy migration preservation are covered. | `tests/task-engine.test.mjs`, `tests/migration.test.mjs`, `docs/evidence/phase-1-checks.txt` |
+
+The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner runs on unseen business instructions cannot be performed here; mock planner coverage remains clearly labelled. Details and the action for the author are in `docs/NEEDS_FROM_AUTHOR.md`.
 
 ## Done
 
@@ -15,24 +25,27 @@ Updated: 2026-12-08
 - Added migration 5 for task capability and expected-output fields. The legacy migration test now verifies the new columns while preserving prior data.
 - Added architecture, live/mock, and cost/dependency documentation. The mock planner and agent drafts were smoke-tested through the running app; no credentials were used.
 - Completed Phase 2 re-planning: the running plan UI accepts a new instruction and per-pending-task keep, modify or cancel choices. Running and completed tasks cannot be changed by this endpoint. A local mock-mode API smoke check confirmed task changes and event-history entries.
+- Completed remaining Phase 2 recovery paths: after retries are exhausted, the Chief of Staff recovery callback selects another registered agent with the required capabilities and reassigns the task, or keeps a failed task as a labelled partial result so downstream work can proceed. Synthesis reports failed task reasons alongside successful outputs.
+- Replaced the one-task mock draft with a deterministic multi-task mock plan. With every provider/integration key absent, a test runs planning, parallel work, an approval hold, a real temporary Markdown memory write, and a consolidated `[MOCK]` result.
+- Phase 2 recovery and no-key mock evidence: `docs/evidence/phase-2-recovery-and-mock.txt`. The tests for agent reassignment and partial continuation inject the recovery planner stub; neither relies on a live model.
 
 ## In progress
 
-- Phase 3 and later have not started.
+- Phase 3 policy gate, durable approvals, audit log and credential encryption are implemented in the working tree; phase checks/commit are pending.
 - Step 0/Phase 1 checks have passed: `pnpm.cmd exec tsc --noEmit` exit 0, `pnpm.cmd lint` exit 0, and `pnpm.cmd test` exit 0 with 10 tests passed. Evidence: `docs/evidence/phase-1-checks.txt`.
-- Phase 2 final checks passed: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `pnpm.cmd test` exit 0 with 14 passed and 0 failed. Evidence: `docs/evidence/phase-2-planner-smoke.txt`.
+- Phase 2 checks: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `pnpm.cmd test` exit 0 with 19 passed and 0 failed. The new test suite also covers the complete all-keys-absent mock flow and both failure recovery paths. Evidence: `docs/evidence/phase-2-recovery-and-mock.txt` and `docs/evidence/phase-2-planner-smoke.txt`.
 
 ## Next
 
-1. Implement the central policy gate and durable approvals in Phase 3.
-2. Continue the remaining phases in the requested order, recording missing credentials and unverified LIVE claims.
+1. Finish Phase 3 verification and commit/push its policy gate, approval centre, audit and encryption changes.
+2. Complete Phases 4–7 in priority order, recording missing credentials and unverified LIVE claims.
 
 ## Known issues
 
 - Next.js 16.4.0 is not upgraded per instruction. See `docs/KNOWN_LIMITATIONS.md`.
 - No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
-- Planner and agent factory live model generation are not credential-verified; mock mode returns a single generic task and template-based agent draft. Synthesis is deterministic and does not make a second model call.
+- Planner and agent factory live model generation are not credential-verified; planner mock mode uses deterministic generic tasks and the factory uses a template-based agent draft. Synthesis is deterministic and does not make a second model call.
 - Central policy gate, scoped memory, skills, spreadsheet analysis, typed room protocol, live integrations, provider routing, persistent scheduler, and requested demonstrations remain incomplete.
 - Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skills and memory settings will need to connect to the Phase 4 skills and memory managers.
 
@@ -54,9 +67,9 @@ Updated: 2026-12-08
 | Individual and shared project memory | Not met (individual bot Markdown only) | `docs/ARCHITECTURE_BASELINE.md` |
 | 8 skills | Not met | `docs/FEATURE_AUDIT.md` |
 | 3 live integrations | Not met (none credential-verified) | `docs/NEEDS_FROM_AUTHOR.md` |
-| 3 permission levels | Not met (2 bot modes; not a central gate) | `docs/ARCHITECTURE_BASELINE.md` |
+| 3 permission levels | Implemented in working tree; phase checks pending | `src/lib/server/policy-gate.ts`, `tests/policy-gate.test.mjs` |
 | Scheduled workflows | Not met | `docs/FEATURE_AUDIT.md` |
-| Approval centre | Not met | `docs/FEATURE_AUDIT.md` |
+| Approval centre | Implemented in working tree; phase checks pending | `src/components/ApprovalsPanel.tsx`, `tests/policy-gate.test.mjs` |
 | Execution history | Met for task engine event history | `tests/task-engine.test.mjs` |
 | Failure recovery demonstrated | Met | `docs/evidence/phase-1-restart-recovery.txt` |
 | 7 business demonstrations | Not met | `docs/KNOWN_LIMITATIONS.md` |

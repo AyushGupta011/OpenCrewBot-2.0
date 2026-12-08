@@ -19,6 +19,16 @@ export const PlanSpecSchema = z.object({
 export type PlanTaskSpec = z.infer<typeof PlanTaskSchema>;
 export type PlanSpec = z.infer<typeof PlanSpecSchema>;
 
+export function createMockPlan(goal: string, agents: PlannerAgent[]): PlanSpec {
+  const agent = agents[0];
+  if (!agent) throw new PlanValidationError(["No saved agents are available for the mock plan."]);
+  const cleanGoal = goal.trim();
+  return PlanSpecSchema.parse({ tasks: [
+    { id: "mock_prepare", description: `Prepare a first pass for this goal: ${cleanGoal}`, requiredCapabilities: [], assignedAgent: agent.id, dependencies: [], approvalRequired: false, expectedOutput: "A clearly labelled MOCK working result without invented research." },
+    { id: "mock_review", description: `Review the working result for this goal: ${cleanGoal}`, requiredCapabilities: [], assignedAgent: agent.id, dependencies: [], approvalRequired: true, expectedOutput: "A clearly labelled MOCK review of gaps and uncertainty." },
+  ] });
+}
+
 export interface PlannerAgent {
   id: string;
   name: string;

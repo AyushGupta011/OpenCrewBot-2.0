@@ -1,0 +1,22 @@
+Phase 2 recovery and no-key verification
+Date: 2026-12-09 (Asia/Calcutta)
+
+Commands run
+- pnpm.cmd test
+- pnpm.cmd exec tsc --noEmit
+- pnpm.cmd lint
+- GET http://127.0.0.1:3000/api/bootstrap
+
+Results
+- Test runner: 19 tests passed, 0 failed.
+- TypeScript: exit 0.
+- ESLint: exit 0; four pre-existing warnings remain in .github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs.
+- Local app bootstrap: HTTP 200.
+
+Relevant test cases
+- "asks the recovery planner to reassign an exhausted task and retries it with the alternate agent"
+- "continues downstream work with a partial result and includes the failure reason in the final deliverable"
+- "full mock flow works with all provider keys absent: planning, parallel work, approval, memory and labelled output"
+- Planner validation rejects invalid agent references, unresolved dependencies and cycles; a correction attempt receives validation feedback.
+
+The recovery planner is an injected stub in the two failure tests. The mock-flow test removes provider and integration key variables in its own child process, runs a deterministic two-task plan, confirms the approval hold, writes memory to its temporary data directory and checks that the final output is labelled MOCK. No live model output is claimed. NEBIUS_API_KEY was absent in the workspace; see docs/NEEDS_FROM_AUTHOR.md.

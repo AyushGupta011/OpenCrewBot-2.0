@@ -1,25 +1,13 @@
 import { Agent } from "@mastra/core/agent";
 import type { Bot } from "@/lib/shared/types";
 import { isMock } from "./config";
-import { PlanSpecSchema, type Planner, type PlannerInput } from "./planner";
+import { createMockPlan, PlanSpecSchema, type Planner, type PlannerInput } from "./planner";
 
 export function createModelPlanner(bot: Bot): Planner {
   return {
     async plan(input: PlannerInput): Promise<unknown> {
       if (isMock()) {
-        const fallback = input.agents[0];
-        if (!fallback) throw new Error("No saved agents are available to draft this plan.");
-        return {
-          tasks: [{
-            id: "task-1",
-            description: input.goal,
-            requiredCapabilities: [],
-            assignedAgent: fallback.id,
-            dependencies: [],
-            approvalRequired: false,
-            expectedOutput: "A concise result for the requested task.",
-          }],
-        };
+        return createMockPlan(input.goal, input.agents);
       }
 
       const agent = new Agent({

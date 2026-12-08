@@ -3,10 +3,10 @@ import type { ExecutionPlan, ExecutionTask, PlanStatus, TaskStatus } from "../sh
 export type TaskRecord = ExecutionTask;
 export type PlanRecord = ExecutionPlan;
 
-export function synthesizePlanOutput(tasks: Pick<TaskRecord, "description" | "output" | "status">[]): string | null {
-  const completed = tasks.filter((task) => task.status === "succeeded" && task.output?.trim());
-  if (!completed.length) return null;
-  return completed.map((task) => `## ${task.description}\n${task.output!.trim()}`).join("\n\n");
+export function synthesizePlanOutput(tasks: Pick<TaskRecord, "description" | "output" | "status" | "error">[]): string | null {
+  const reportable = tasks.filter((task) => (task.status === "succeeded" && task.output?.trim()) || ["failed", "timed_out", "interrupted"].includes(task.status));
+  if (!reportable.length) return null;
+  return reportable.map((task) => `## ${task.description}\n${task.status === "succeeded" ? task.output!.trim() : `FAILED (${task.status}): ${task.error || "No failure reason was recorded."}${task.output?.trim() ? `\n${task.output.trim()}` : ""}`}`).join("\n\n");
 }
 
 export interface TaskStore {
@@ -28,6 +28,9 @@ export interface TaskStore {
 
 export type TaskExecutor = (task: TaskRecord, upstream: Record<string, string>, signal: AbortSignal) => Promise<string>;
 export type CancelExecution = (taskId: string) => Promise<void>;
+export interface FailureRecoveryRequest { task: TaskRecord; plan: PlanRecord; tasks: TaskRecord[]; error: string }
+export type FailureRecoveryDecision = { action: "reassign"; assignedAgent: string; reason: string } | { action: "partial"; reason: string };
+export type FailureRecoveryPlanner = (request: FailureRecoveryRequest) => Promise<FailureRecoveryDecision>;
 
 export interface TaskSchedulerOptions {
   concurrency?: number;
@@ -36,6 +39,7 @@ export interface TaskSchedulerOptions {
   pollIntervalMs?: number;
   defaultTimeoutMs?: number;
   now?: () => number;
+  failureRecoveryPlanner?: FailureRecoveryPlanner;
 }
 
 export class TaskTimeoutError extends Error {
@@ -62,11 +66,13 @@ export class TaskScheduler {
   private readonly store: TaskStore;
   private readonly execute: TaskExecutor;
   private readonly cancelExecution: CancelExecution;
+  private readonly failureRecoveryPlanner?: FailureRecoveryPlanner;
 
   constructor(store: TaskStore, execute: TaskExecutor, cancelExecution: CancelExecution = async () => {}, options: TaskSchedulerOptions = {}) {
     this.store = store;
     this.execute = execute;
     this.cancelExecution = cancelExecution;
+    this.failureRecoveryPlanner = options.failureRecoveryPlanner;
     const concurrency = options.concurrency ?? 3;
     const maxRetries = options.maxRetries ?? 2;
     const retryBackoff = options.retryBackoffMs ?? 500;
@@ -259,7 +265,8 @@ export class TaskScheduler {
       if (task.status !== "pending") continue;
       if (task.retryAfter && Date.parse(task.retryAfter) > this.now()) continue;
       const dependencies = task.dependencies.map((id) => byId.get(id)).filter((row): row is TaskRecord => Boolean(row));
-      const failedDependency = dependencies.find((dependency) => DEPENDENCY_FAILURES.has(dependency.status));
+      const partial = (dependency: TaskRecord) => dependency.status === "failed" && dependency.error?.startsWith("Partial continuation:");
+      const failedDependency = dependencies.find((dependency) => DEPENDENCY_FAILURES.has(dependency.status) && !partial(dependency));
       if (failedDependency) {
         const now = new Date(this.now()).toISOString();
         await this.store.changeTask(
@@ -270,7 +277,7 @@ export class TaskScheduler {
           "dependency_failed",
           { failedDependencyId: failedDependency.id },
         );
-      } else if (dependencies.length === task.dependencies.length && dependencies.every((dependency) => dependency.status === "succeeded")) {
+      } else if (dependencies.length === task.dependencies.length && dependencies.every((dependency) => dependency.status === "succeeded" || partial(dependency))) {
         const now = new Date(this.now()).toISOString();
         await this.store.changeTask(
           task.id,
@@ -311,6 +318,7 @@ export class TaskScheduler {
       for (const dependencyId of task.dependencies) {
         const dependency = tasks.find((candidate) => candidate.id === dependencyId);
         if (dependency?.status === "succeeded" && dependency.output !== null) upstream[dependencyId] = dependency.output;
+        else if (dependency?.status === "failed" && dependency.error?.startsWith("Partial continuation:")) upstream[dependencyId] = dependency.output ?? dependency.error;
       }
       const timeoutMs = task.timeoutMs || this.defaultTimeoutMs;
       const timeout = new Promise<never>((_, reject) => {
@@ -341,6 +349,35 @@ export class TaskScheduler {
       const retry = retryCount <= this.maxRetries;
       const retryAfter = retry ? new Date(this.now() + this.retryBackoffMs * Math.pow(2, retryCount - 1)).toISOString() : null;
       const finalStatus: TaskStatus = timedOut ? "timed_out" : "failed";
+      if (!retry && this.failureRecoveryPlanner) {
+        const plan = await this.store.getPlan(current.planId);
+        const tasks = await this.store.listTasks(current.planId);
+        const alreadyReassigned = current.retryCount > this.maxRetries;
+        const decision = alreadyReassigned || !plan
+          ? { action: "partial" as const, reason: "The alternate agent also failed after its retries." }
+          : await this.failureRecoveryPlanner({ task: current, plan: plan!, tasks, error: message }).catch(() => ({ action: "partial" as const, reason: "The planner could not choose a recovery action." }));
+        if (decision.action === "reassign" && decision.assignedAgent !== current.assignedAgent) {
+          await this.store.changeTask(taskId, ["running"], "pending", {
+            assignedAgent: decision.assignedAgent,
+            error: `Reassigned after retries: ${decision.reason}`,
+            completedAt: null,
+            retryAfter: null,
+            updatedAt: new Date(this.now()).toISOString(),
+          }, "task_reassigned_after_failure", { previousAgent: current.assignedAgent, assignedAgent: decision.assignedAgent, reason: decision.reason });
+          return;
+        }
+        if (decision.action === "partial") {
+          await this.store.changeTask(taskId, ["running"], "failed", {
+            error: `Partial continuation: ${message}. ${decision.reason}`,
+            output: `PARTIAL RESULT: task failed after ${retryCount} attempts. Reason: ${message}. Recovery: ${decision.reason}`,
+            retryCount,
+            completedAt: new Date(this.now()).toISOString(),
+            retryAfter: null,
+            updatedAt: new Date(this.now()).toISOString(),
+          }, "task_failed_partial", { attempt: retryCount, reason: message, recovery: decision.reason });
+          return;
+        }
+      }
       await this.store.changeTask(
         taskId,
         ["running"],

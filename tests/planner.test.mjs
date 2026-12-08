@@ -25,11 +25,11 @@ test("planner schema rejects unknown agents, unresolved dependencies and cycles"
 
 test("synthesis assembles only completed task outputs without inventing content", () => {
   const output = synthesizePlanOutput([
-    { description: "Research", status: "succeeded", output: "Evidence A" },
-    { description: "Draft", status: "failed", output: "must be excluded" },
+    { description: "Research", status: "succeeded", output: "Evidence A", error: null },
+    { description: "Draft", status: "failed", output: null, error: "the assigned agent failed" },
   ]);
-  assert.equal(output, "## Research\nEvidence A");
-  assert.equal(synthesizePlanOutput([{ description: "Empty", status: "succeeded", output: null }]), null);
+  assert.equal(output, "## Research\nEvidence A\n\n## Draft\nFAILED (failed): the assigned agent failed");
+  assert.equal(synthesizePlanOutput([{ description: "Empty", status: "succeeded", output: null, error: null }]), null);
 });
 
 test("planner retries once with validation feedback before accepting corrected output", async () => {

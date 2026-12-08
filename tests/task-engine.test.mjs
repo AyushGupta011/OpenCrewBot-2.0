@@ -171,3 +171,36 @@ test("cancels a whole plan and all tasks that have not finished", async () => {
   assert.equal(store.tasks.get("a").status, "cancelled");
   assert.equal(store.tasks.get("b").status, "cancelled");
 });
+
+test("asks the recovery planner to reassign an exhausted task and retries it with the alternate agent", async () => {
+  const store = makeStore([task("a")]);
+  const assignedAgents = [];
+  const scheduler = new TaskScheduler(store, async (row) => {
+    assignedAgents.push(row.assignedAgent);
+    if (row.assignedAgent === "agent-1") throw new Error("primary unavailable");
+    return "alternate completed the task";
+  }, undefined, { maxRetries: 1, retryBackoffMs: 0, pollIntervalMs: 25, failureRecoveryPlanner: async ({ task: row }) => ({ action: "reassign", assignedAgent: "agent-2", reason: `agent-2 can cover ${row.description}` }) });
+  scheduler.start();
+  await waitFor(() => store.plans.get("plan-1").status === "succeeded");
+  scheduler.stop();
+  assert.deepEqual(assignedAgents, ["agent-1", "agent-1", "agent-2"]);
+  assert.equal(store.events.some((event) => event.eventType === "task_reassigned_after_failure"), true);
+  assert.equal(store.tasks.get("a").output, "alternate completed the task");
+});
+
+test("continues downstream work with a partial result and includes the failure reason in the final deliverable", async () => {
+  const store = makeStore([task("a"), task("b", { dependencies: ["a"] })]);
+  const upstreamForB = [];
+  const scheduler = new TaskScheduler(store, async (row, upstream) => {
+    if (row.id === "a") throw new Error("source service timed out");
+    upstreamForB.push(upstream.a);
+    return "completed using available partial context";
+  }, undefined, { maxRetries: 1, retryBackoffMs: 0, pollIntervalMs: 25, failureRecoveryPlanner: async () => ({ action: "partial", reason: "Keep the dependent analysis and report the gap." }) });
+  scheduler.start();
+  await waitFor(() => store.plans.get("plan-1").status === "failed");
+  scheduler.stop();
+  assert.equal(store.tasks.get("b").status, "succeeded");
+  assert.match(upstreamForB[0], /source service timed out/i);
+  assert.match(store.plans.get("plan-1").output, /FAILED \(failed\): Partial continuation: source service timed out/i);
+  assert.match(store.plans.get("plan-1").output, /completed using available partial context/i);
+});

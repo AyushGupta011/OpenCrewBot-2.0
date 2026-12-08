@@ -5,6 +5,7 @@ import * as db from "./db";
 import { publish } from "./bus";
 import { runTurn, stopConversation } from "./runtime";
 import { InputError } from "./errors";
+import { isMock } from "./config";
 import { TaskScheduler, type PlanRecord, type TaskExecutor, type TaskRecord, type TaskStore } from "./task-engine-core";
 
 export interface TaskDraft {
@@ -95,7 +96,8 @@ async function executeAgentTask(task: TaskRecord, upstream: Record<string, strin
     const message: ChatMessage | null = await runTurn({ bot, conversationId, content: prompt });
     if (!message) throw new InputError("Task was cancelled before its agent turn started.");
     if (message.status !== "done") throw new InputError(message.error || "Agent turn ended with status " + message.status + ".");
-    return message.parts.filter((part) => part.kind === "text").map((part) => part.kind === "text" ? part.text : "").join("\n").trim();
+    const output = message.parts.filter((part) => part.kind === "text").map((part) => part.kind === "text" ? part.text : "").join("\n").trim();
+    return isMock() ? `[MOCK] ${output}` : output;
   } finally {
     signal.removeEventListener("abort", stop);
   }
@@ -108,7 +110,24 @@ function createScheduler(): TaskScheduler {
     store,
     executeAgentTask as TaskExecutor,
     async (taskId) => stopConversation(taskConversationId(taskId)),
-    { concurrency, maxRetries, retryBackoffMs: 750, pollIntervalMs: 250, defaultTimeoutMs: 300_000 },
+    {
+      concurrency, maxRetries, retryBackoffMs: 750, pollIntervalMs: 250, defaultTimeoutMs: 300_000,
+      failureRecoveryPlanner: async ({ task }) => {
+        const bots = await db.listBots();
+        const required = task.requiredCapabilities.map((capability) => capability.toLowerCase());
+        const candidate = bots.find((bot) => bot.id !== task.assignedAgent && required.every((capability) => [
+          ...bot.capabilities,
+          bot.title,
+          ...(bot.tools.webSearch ? ["web research"] : []),
+          ...(bot.tools.memory ? ["memory"] : []),
+          ...(bot.tools.codeMode ? ["code execution"] : []),
+          ...(bot.tools.browser ? ["browser research"] : []),
+        ].some((available) => available.toLowerCase() === capability)));
+        return candidate
+          ? { action: "reassign", assignedAgent: candidate.id, reason: `The task failed after automatic retries; ${candidate.name} has the required capabilities.` }
+          : { action: "partial", reason: "No other configured agent has every required capability; downstream work may continue with this failure recorded." };
+      },
+    },
   );
 }
 
