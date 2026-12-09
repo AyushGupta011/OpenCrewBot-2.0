@@ -42,18 +42,14 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - Phase 6 validation: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings; `pnpm.cmd test` exit 0 with 35 passed and 0 failed. Evidence: `docs/evidence/phase-6-checks.txt`.
 - Plan exports are available as Markdown, HTML and PPTX. PptxGenJS 4.0.1 (MIT) creates editable slides with task LIVE/MOCK labels. A scheduled mock task was exported through the running app and the resulting PPTX package was inspected: valid presentation ZIP, three slides. Evidence: `docs/evidence/phase-7-export-smoke.json`, `docs/evidence/phase-7-pptx-inspection.json`, and `docs/evidence/phase-7-real-export.pptx`.
 - The presentation-creation skill produced a five-slide presentation artifact and each slide was rendered and visually reviewed. The Spaces artifact is a verified live presentation; it is not a checked-in PPTX file.
+- The clean-clone install, `next typegen`, typecheck, lint and 35-test suite passed in a fresh folder with `.env.example` copied to `.env`. The default pnpm linker first failed on a Windows dependency symlink with `EPERM`; the tested `nodeLinker: hoisted` setting belongs in `pnpm-workspace.yaml`. A separate fresh checkout ran the required no-key MOCK acceptance flow: schema version 13, eight agents, four rooms, a two-task plan, one approval and a consolidated MOCK result. This was not a live demonstration. Evidence: `docs/evidence/phase-7-clean-clone.txt`.
+- Next.js 16.4.0 stopped the first `dev` start with its security advisory. Retrying continued; one later Turbopack start found a stale generated junction. I stopped the server, cleared only `.next`, retried after the advisory, and the app then bootstrapped and completed the mock plan. I did not upgrade Next.js.
+- The project `pnpm-workspace.yaml` selects pnpm's hoisted linker because the default isolated linker could not create dependency symlinks on this Windows setup. `docs/TROUBLESHOOTING.md` records the observed error and fix.
 
-## In progress
+## Remaining gaps
 
-- Phase 3 policy gate, durable approvals, audit log and credential encryption are implemented and verified. Evidence: `docs/evidence/phase-3-policy-gate.txt`.
-- Step 0/Phase 1 checks have passed: `pnpm.cmd exec tsc --noEmit` exit 0, `pnpm.cmd lint` exit 0, and `pnpm.cmd test` exit 0 with 10 tests passed. Evidence: `docs/evidence/phase-1-checks.txt`.
-- Phase 2 checks: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with four existing warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`; `pnpm.cmd test` exit 0 with 19 passed and 0 failed. The new test suite also covers the complete all-keys-absent mock flow and both failure recovery paths. Evidence: `docs/evidence/phase-2-recovery-and-mock.txt` and `docs/evidence/phase-2-planner-smoke.txt`.
-- Phase 4 checks passed: `pnpm.cmd exec tsc --noEmit` exit 0; `pnpm.cmd lint` exit 0 with the same four existing warnings; `pnpm.cmd test` exit 0 with 24 passed and 0 failed. The app's bootstrap, memory, skills and analysis routes returned 200. A supplied sample CSV produced a LIVE analysis with 3 rows, revenue sum 400 and two groups; the result was saved to history.
-
-## Next
-
-1. Run the clean-clone reproducibility rehearsal, then finish Phase 7 docs and commits.
-2. The seven final business demonstrations and unrelated-business live evaluation require provider and integration credentials. No mock output will be reported as a final demonstration.
+- The seven final business demonstrations, three live planner runs on unseen instructions, and unrelated-business live evaluation remain unverified because provider and integration credentials are absent. No mock output is presented as a final demonstration. See `docs/NEEDS_FROM_AUTHOR.md`.
+- Existing Browserbase, Composio and other external service paths remain MOCK until tested end to end with real credentials.
 
 ## Known issues
 
@@ -61,7 +57,7 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
 - Planner and agent factory live model generation are not credential-verified; planner mock mode uses deterministic generic tasks and the factory uses a template-based agent draft. Synthesis is deterministic and does not make a second model call.
-- Room protocol and provider routing are present, but room pause/restart recovery and exact token budgets are incomplete. Requested final demonstrations and the clean-clone rehearsal remain incomplete.
+- Room protocol and provider routing are present, but room pause/restart recovery and exact token budgets are incomplete.
 - Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skill and memory settings still need integration with the Phase 4 managers.
 
 ## Decisions made
@@ -71,22 +67,30 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - Use the Node.js built-in `node:test` runner; it adds no dependency.
 - Keep Next.js at the installed version because the task explicitly prohibits upgrading it.
 
-## Self-audit against requested minimums
+## Self-audit against assignment minimums
 
-| Minimum | Status | Evidence |
+| Minimum | Status | Evidence or limit |
 | --- | --- | --- |
 | 8 configured agents | Met (8 seeded; ninth dynamic agent saved) | `docs/evidence/phase-2-planner-smoke.txt` |
-| 4 rooms | Met (running app returned 4); UI and natural-language creation work immediately | `docs/evidence/phase-5-room-smoke.json` |
+| 4 rooms | Met; UI and natural-language creation work immediately | `docs/evidence/phase-5-room-smoke.json`, `docs/evidence/phase-7-clean-clone.txt` |
 | Dynamic agent creation | Met (reviewed spec saved and immediately usable) | `docs/evidence/phase-2-planner-smoke.txt` |
 | Parallel execution | Met for plan tasks | `tests/task-engine.test.mjs` |
 | Individual and shared project memory | Met (agent, room and project Markdown plus provenance log) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
 | 8 skills | Met (eight built-in SKILL.md files and loader) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
-| 3 live integrations | Not met (all four checks returned MOCK; credentials absent) | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
+| 3 live integrations | Not met; credentials absent, all verified integrations remain MOCK | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
 | 3 permission levels | Met (Ask First, Controlled Access, Full Access) | `docs/evidence/phase-3-policy-gate.txt` |
 | Scheduled workflows | Met for persistent cron, manual run, pause/resume, failure history and restart reconciliation | `docs/evidence/phase-6-scheduler-smoke.json`, `tests/scheduled-run.test.mjs`, `tests/migration.test.mjs` |
 | Markdown and HTML deliverable export | Met | `tests/export.test.mjs` |
-| Real presentation export | Met (editable PPTX generated by app; skill produced a five-slide artifact) | `docs/evidence/phase-7-pptx-inspection.json`; presentation artifact |
+| Real presentation export | Met; app produced an editable PPTX and the presentation skill produced a reviewed five-slide artifact | `docs/evidence/phase-7-pptx-inspection.json`, `docs/evidence/phase-7-real-export.pptx` |
 | Approval centre | Met for local single-user operation | `docs/evidence/phase-3-policy-gate.txt` |
 | Execution history | Met for task engine event history | `tests/task-engine.test.mjs` |
-| Failure recovery demonstrated | Met | `docs/evidence/phase-1-restart-recovery.txt` |
-| 7 business demonstrations | Not met | `docs/KNOWN_LIMITATIONS.md` |
+| Direct chat loading bug and retry | Met | `tests/chat-loading.test.mjs`, `docs/evidence/phase-1-checks.txt` |
+| Kill-and-restart recovery with `interrupted`, Retry and Resume | Met; process was killed and recovery observed after restart | `docs/evidence/phase-1-restart-recovery.txt` |
+| Chat streaming, tool calls and queueing | Existing behavior; not re-run in the clean-clone rehearsal | README's original verification notes; not counted as a new Phase 7 test |
+| Room creation from UI and natural language | Met; created rooms are usable without restart | `docs/evidence/phase-5-room-smoke.json` |
+| Memory reads, writes and persistence | Met for scoped Markdown memory and provenance | `docs/evidence/phase-4-memory-skills-analysis.txt`, `tests/memory.test.mjs` |
+| Mock mode with no API keys | Met; full mock flow test and clean-clone API run | `tests/mock-flow.test.mjs`, `docs/evidence/phase-7-clean-clone.txt` |
+| Browserbase, Composio and live model execution | Not met; no credentials were available | `docs/NEEDS_FROM_AUTHOR.md`, `docs/KNOWN_LIMITATIONS.md` |
+| Seven real business demonstrations | Not met; no mock result is counted as a demonstration | `docs/KNOWN_LIMITATIONS.md`, `docs/NEEDS_FROM_AUTHOR.md` |
+| Three live planner runs on unseen business instructions | Not met; Nebius key absent | `docs/NEEDS_FROM_AUTHOR.md` |
+| Clean-clone install, migration, checks and no-key acceptance flow | Met with `nodeLinker: hoisted` in `pnpm-workspace.yaml`; live demos remain unverified | `docs/evidence/phase-7-clean-clone.txt` |

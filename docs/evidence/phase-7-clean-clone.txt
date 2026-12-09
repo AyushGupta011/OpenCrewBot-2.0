@@ -1,0 +1,22 @@
+Clean-clone reproducibility rehearsal
+Date: 2026-12-09
+
+Fresh folder: C:\Users\AYUSH GUPTA\AppData\Local\Temp\OpenCrewBot-2.0-cleanclone-final-20261209
+Clone source: origin/main at 57626a3. The tested `pnpm-workspace.yaml` included `nodeLinker: hoisted`; `.env.example` was copied to `.env`.
+
+The clean clone was created before the linker correction was committed. After verifying pnpm's documented config location, I copied the corrected `pnpm-workspace.yaml` from the repository working tree into the clone and removed the ineffective `.npmrc`; the final frozen-lockfile install and checks below ran with that corrected workspace file.
+
+The first default pnpm install failed with EPERM while creating dependency symlinks. An initial `.npmrc` workaround did not take effect because pnpm ignores node-layout settings in `.npmrc`. I moved the setting to `pnpm-workspace.yaml`, which pnpm 11 reads for `nodeLinker`.
+
+Final install in this fresh folder:
+- `pnpm.cmd install --frozen-lockfile`: exit 0, pnpm 11.21.0, 848 packages reused, 0 downloaded.
+- `pnpm.cmd exec next typegen`: exit 0.
+- `pnpm.cmd exec tsc --noEmit`: exit 0.
+- `pnpm.cmd lint`: exit 0.
+- `pnpm.cmd test`: exit 0, 35 passed, 0 failed.
+
+The main-flow smoke ran in a separate fresh checkout of the same application code. With `.env.example` and no real provider credentials, the planner returned `MOCK`. Bootstrap returned 8 agents and 4 rooms; the local SQLite database reported schema version 13. A two-task plan paused for one task approval, then succeeded after approval. Both task outputs and the consolidated result contained the `[MOCK]` label. This is the required no-key acceptance check only; it is not a live demonstration and is not counted among the seven business demonstrations.
+
+Next.js 16.4.0 stopped the first `dev` start with its security advisory. Retrying continued. One later start found a stale generated Turbopack junction; after stopping the server and clearing only the clone's `.next` directory, the server restarted and bootstrap succeeded. The requested Next.js upgrade was not applied.
+
+No secret values were written to this evidence. The live planner runs, live integrations and seven real business demonstrations remain unverified because credentials were not available.
