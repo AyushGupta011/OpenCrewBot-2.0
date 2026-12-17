@@ -7,7 +7,7 @@
 - The app provides direct chats and rooms. Messages are stored in SQLite and chat updates are streamed to the browser over one server-sent events endpoint. Startup seeds four rooms when fewer exist, and room proposals match agent capabilities from plain-language descriptions or a drafted plan.
 - Each bot has a Mastra `Agent` and `AgentController`. The runtime creates a session for each bot and conversation, stores Mastra thread history separately, and forwards controller events into persisted chat message parts.
 - Rooms support explicit @mentions, `@everyone`, lead responder mode, and Auto routing through Jev when configured. Bots can hand work to another room member by mentioning them; handoffs are capped at two hops.
-- Per-bot memory is stored in `data/workspaces/<botId>/MEMORY.md`. The prompt reads the file when it is built for a model call. The app has memory tools and an editor in the bot inspector. Writes apply heuristic secret redaction.
+- Per-bot memory is stored in `<DATA_DIR>/workspaces/<botId>/MEMORY.md`. The prompt reads the file when it is built for a model call. The app has memory tools and an editor in the bot inspector. Writes apply heuristic secret redaction.
 - Optional tool implementations exist for Tavily search, QuickJS code mode, Browserbase, MCP servers, and Composio apps. They are conditional on their keys or connection configuration.
 - Chat supports Mastra tool approval cards, ask-user question cards, and a Stop action. Four general-purpose rooms are seeded when missing.
 - On startup, `boot()` marks persisted streaming messages as stopped with an interruption note. This is cleanup, not task resumption.

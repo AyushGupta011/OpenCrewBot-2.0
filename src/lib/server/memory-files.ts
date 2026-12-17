@@ -1,4 +1,4 @@
-// Each bot's memory is one Markdown file: data/workspaces/<botId>/MEMORY.md.
+// Each bot's memory is one Markdown file: DATA_DIR/workspaces/<botId>/MEMORY.md.
 // You can open and edit it in any editor; the bot reads it at the start of
 // every turn and changes it through two small tools.
 import { mkdirSync, readFileSync, renameSync, writeFileSync, existsSync, rmSync } from "node:fs";

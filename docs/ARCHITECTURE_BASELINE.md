@@ -1,4 +1,4 @@
-﻿# Architecture baseline
+# Architecture baseline
 
 This document describes the existing app as inspected and run for Phase 0. It is a chat application with per-bot Mastra agents, not yet a durable task orchestrator.
 
@@ -19,7 +19,7 @@ This implementation depends on Mastra category handling and the current tool cla
 
 ## Memory
 
-`memory-files.ts` stores each bot's `MEMORY.md` below `data/workspaces`. `systemPrompt` calls `memoryForPrompt` while building the system prompt, so it rereads the file rather than holding a prompt cache. Up to 200 lines and 16 KiB are included. `memory_add` appends a dated note; `memory_edit` replaces an exact unique substring; the memory API lets the user edit the file. Writes use a temporary file and rename, and apply pattern-based secret redaction.
+`memory-files.ts` stores each bot's `MEMORY.md` below `<DATA_DIR>/workspaces`. `systemPrompt` calls `memoryForPrompt` while building the system prompt, so it rereads the file rather than holding a prompt cache. Up to 200 lines and 16 KiB are included. `memory_add` appends a dated note; `memory_edit` replaces an exact unique substring; the memory API lets the user edit the file. Writes use a temporary file and rename, and apply pattern-based secret redaction.
 
 Only individual bot memory exists. Entries have dates but not source-task/message provenance. There is no shared room, project, user-preference, decision or historical-task memory, and no append-only memory log. The limits and redaction patterns are implementation constraints, not a guarantee of detecting every secret.
 
@@ -29,7 +29,7 @@ Only individual bot memory exists. Entries have dates but not source-task/messag
 
 ## Persistence and restart behavior
 
-`src/lib/server/db.ts` opens `data/opencrewbot.db` by default and creates `bots`, `rooms`, `messages`, `settings` and `conversations` tables. Bot, room and message records are serialized JSON. The conversations table tracks generation and last-read time. Mastra has a separate `data/mastra.db` store for its model-facing state. Markdown memories live under `data/workspaces`.
+`src/lib/server/db.ts` opens `<DATA_DIR>/opencrewbot.db` by default and creates `bots`, `rooms`, `messages`, `settings` and `conversations` tables. Bot, room and message records are serialized JSON. The conversations table tracks generation and last-read time. Mastra has a separate `<DATA_DIR>/mastra.db` store for its model-facing state. Markdown memories live under `<DATA_DIR>/workspaces`.
 
 On boot, the service scans messages whose serialized data contains a streaming status. It changes those messages to stopped, records `Interrupted by a server restart.`, and marks running or awaiting-approval tool parts denied. It does not resume the model call or room queue. This audit did not kill the existing server during a turn, so interruption recovery was not demonstrated experimentally.
 

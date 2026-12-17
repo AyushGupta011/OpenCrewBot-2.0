@@ -66,7 +66,7 @@ _One message, three bots. Jev picks Atlas to answer, Atlas hands research to Sco
 
 ### Memory
 
-Each bot keeps its notes in one plain Markdown file, `data/workspaces/<botId>/MEMORY.md`. The first 200 lines load into the bot's prompt every turn. The bot adds and fixes lines with two small tools, `memory_add` and `memory_edit`, and you can read or edit the same file in the Memory tab, or in any editor. Anything that looks like a password, token or key is redacted before it's written.
+Each bot keeps its notes in one plain Markdown file, `<DATA_DIR>/workspaces/<botId>/MEMORY.md`. The first 200 lines load into the bot's prompt every turn. The bot adds and fixes lines with two small tools, `memory_add` and `memory_edit`, and you can read or edit the same file in the Memory tab, or in any editor. Anything that looks like a password, token or key is redacted before it's written.
 
 <div align="center">
 
@@ -151,7 +151,7 @@ Add your keys to `.env`, then restart `pnpm dev`. Every key is optional:
 | `COMPOSIO_API_KEY` | Connected apps (Slack, GitHub, Gmail, Notion and more) through [Composio](https://platform.composio.dev). |
 | `TYPESAFE_API_KEY` | Jev routing in Auto rooms. Without it, the room's lead answers. |
 | `JEV_MODEL` | Jev model id (default `jev-latest`). |
-| `OPENCREWBOT_DATA_DIR` | Where data lives (default `./data`). |
+| `OPENCREWBOT_DATA_DIR` | Overrides the data directory. Default: `./data` locally and `/tmp/opencrewbot-data` on Vercel. |
 | `OPENCREWBOT_ALLOWED_HOSTS` | Extra host names the API answers to, comma-separated. Only for deliberate setups behind your own sign-in. |
 
 **No keys yet?** Try these in a bot's chat in mock mode:
@@ -163,14 +163,14 @@ Add your keys to `.env`, then restart `pnpm dev`. Every key is optional:
 
 ## Data and privacy
 
-Bots, rooms and the chat transcript are stored in SQLite at `data/opencrewbot.db`. Mastra keeps each bot's model-side thread history in `data/mastra.db`. Each bot's memory is `data/workspaces/<botId>/MEMORY.md`. Nothing leaves your machine except calls to the services you configure:
+Bots, rooms and the chat transcript are stored in SQLite at `<DATA_DIR>/opencrewbot.db`. Mastra keeps each bot's model-side thread history in `<DATA_DIR>/mastra.db`. Each bot's memory is `<DATA_DIR>/workspaces/<botId>/MEMORY.md`. Locally, `<DATA_DIR>` defaults to `./data`. On Vercel it defaults to `/tmp/opencrewbot-data`, which is temporary and may not persist between serverless invocations. In a local installation, these files stay on your machine. Configured providers receive the data described below:
 
 - **Nebius Token Factory** receives each bot's system prompt (including its `MEMORY.md`), the conversation, and tool results.
 - **Tavily** receives search queries and the URLs a bot reads or crawls.
 - **Browserbase** runs the cloud browser, so it sees the pages a bot visits and anything typed into them. Sessions are released when a bot is reset or deleted, and expire after `BROWSERBASE_SESSION_MINUTES`.
 - **Jev** receives the room name, member names and descriptions, the last few room messages and the new message, when an Auto room has no @mention.
 - **Composio** holds the sign-ins for apps you connect, and receives the actions a bot runs in them.
-- **Your MCP servers** receive the tool calls a bot makes to them. Their URLs and tokens are stored in `data/opencrewbot.db`.
+- **Your MCP servers** receive the tool calls a bot makes to them. Their URLs and tokens are stored in `<DATA_DIR>/opencrewbot.db`.
 
 OpenCrewBot sends no telemetry of its own. Review the privacy policy and retention settings of each service you connect.
 
