@@ -12,7 +12,7 @@ The restart path was exercised with a development-only `OPENCREWBOT_TASK_TEST_DE
 
 ## Later requested phases
 
-The Chief of Staff planner's Google live path is verified against three unseen business instructions; the agent factory's live generation still needs separate verification. Four rooms and typed collaboration are present, but room work interrupted by process restart is not resumed from a durable queue. Three verified live integrations, seven business demonstrations, and unrelated-business evaluation remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured integrations remain unverified until actual end-to-end actions succeed.
+The Chief of Staff planner's Google live path is verified against three unseen business instructions. Agent-factory live drafting and policy-gated Tavily search are also verified. The factory does not yet connect generated skill and memory settings to the Phase 4 managers. Four rooms and typed collaboration are present, but room work interrupted by process restart is not resumed from a durable queue. Two additional verified live integrations, seven business demonstrations, and unrelated-business evaluation remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured integrations remain unverified until actual end-to-end actions succeed.
 
 Scheduled workflows persist definitions and run history, but missed occurrences are not replayed after restart. A run due while the process is down is picked up on startup only if its next-run time remains due; after claiming a run, the next time advances before execution, so a crash during execution leaves an interrupted run record without automatic replay. This avoids duplicating side effects.
 

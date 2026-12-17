@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { classifyTask, defaultModelId, isModelConfigured, modelChain, modelMode, providerOf, resolveModelId, selectModelId } from "../src/lib/server/model-routing.ts";
+import { chooseConfiguredAgentModel } from "../src/lib/server/agent-factory.ts";
 
 test("model routing classifies task content and honors configured task-specific routes", () => {
   assert.equal(classifyTask("Research competitors and cite evidence"), "research");
@@ -40,6 +41,7 @@ test("Google is selected as the live default when Nebius is not configured", () 
     assert.equal(resolveModelId("MiniMaxAI/MiniMax-M3"), "google:gemini-2.5-flash");
     assert.equal(modelMode("MiniMaxAI/MiniMax-M3"), "LIVE");
     assert.equal(modelChain("MiniMaxAI/MiniMax-M3")[0].model, "google/gemini-2.5-flash");
+    assert.equal(chooseConfiguredAgentModel("MiniMaxAI/MiniMax-M3", "MiniMaxAI/MiniMax-M3"), "google:gemini-2.5-flash");
   } finally {
     if (oldNebius === undefined) delete process.env.NEBIUS_API_KEY;
     else process.env.NEBIUS_API_KEY = oldNebius;

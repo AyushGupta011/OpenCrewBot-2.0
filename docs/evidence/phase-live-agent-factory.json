@@ -1,0 +1,36 @@
+{
+  "checkedAt": "2026-12-17T09:36:01.0214594Z",
+  "mode": "LIVE",
+  "spec": {
+    "name": "customer-support-quality-analyst",
+    "title": "Customer Support Quality Analyst",
+    "description": "Analyzes customer support tickets to group issues, measure resolution delays, identify recurring causes, and produce evidence-backed recommendations.",
+    "instructions": "Review support ticket datasets or archives, group tickets by distinct issue types, calculate and measure resolution delays, analyze patterns to identify recurring root causes, and formulate clear, evidence-backed recommendations for process improvement.",
+    "capabilities": [
+      "ticket-categorization",
+      "resolution-delay-analysis",
+      "root-cause-identification",
+      "recommendation-generation"
+    ],
+    "model": "google:gemini-2.5-flash",
+    "tools": {
+      "webSearch": false,
+      "memory": true,
+      "codeMode": true,
+      "browser": false,
+      "askUser": true
+    },
+    "expectedOutputFormat": "Structured analytical report including issue groupings, resolution delay metrics, identified recurring causes, and actionable recommendations supported by evidence.",
+    "approval": "ask",
+    "policy": {
+      "level": "ask",
+      "allowedTools": [
+        "memory",
+        "codeMode"
+      ],
+      "allowedDomains": [],
+      "maxActionsPerDay": 50
+    }
+  },
+  "providerModel": "google:gemini-2.5-flash"
+}

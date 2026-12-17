@@ -1,0 +1,13 @@
+{
+  "error": null,
+  "model": "google:gemini-2.5-flash",
+  "mode": "LIVE",
+  "text": "**LIVE**\n\n* **Page Title:** Tailwind CSS v4.0 - Tailwind CSS\n* **URL:** https://tailwindcss.com/blog/tailwindcss-v4",
+  "tools": [
+    {
+      "name": "web_search",
+      "status": "done"
+    }
+  ],
+  "status": "done"
+}

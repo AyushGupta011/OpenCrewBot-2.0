@@ -44,9 +44,11 @@ The workspace has no `NEBIUS_API_KEY`; Google is configured and verified with li
 - The presentation-creation skill produced a five-slide presentation artifact and each slide was rendered and visually reviewed. The Spaces artifact is a verified live presentation; it is not a checked-in PPTX file.
 - The clean-clone install, `next typegen`, typecheck, lint and 35-test suite passed in a fresh folder with `.env.example` copied to `.env`. The default pnpm linker first failed on a Windows dependency symlink with `EPERM`; the tested `nodeLinker: hoisted` setting belongs in `pnpm-workspace.yaml`. A separate fresh checkout ran the required no-key MOCK acceptance flow: schema version 13, eight agents, four rooms, a two-task plan, one approval and a consolidated MOCK result. This was not a live demonstration. Evidence: `docs/evidence/phase-7-clean-clone.txt`.
 - Google Gemini 2.5 Flash initially rejected Tavily's `includeRawContent` union because its schema included the boolean literal `false`. The search tool now omits that unsupported literal and restricts `includeAnswer` to boolean. After restarting a stale server process, a new direct-chat turn completed with `mode: LIVE`; three unseen planner prompts for veterinary, retail and construction businesses each returned `LIVE` plans. Evidence: `docs/evidence/phase-live-google-chat.json`, `docs/evidence/phase-live-google-planner.json`; regression coverage: `tests/google-tool-schema.test.mjs` and `tests/model-routing.test.mjs`.
+- Ran the agent factory through the production API with Google Gemini. It returned a LIVE spec; fixed model selection so a generated agent now chooses a configured provider instead of an unconfigured MiniMax default. Evidence: `docs/evidence/phase-live-agent-factory.json`; model selection regression coverage is in `tests/model-routing.test.mjs`.
+- Ran Scout's read-only `web_search` through the app and central policy gate. Tavily returned a result and the stored chat turn was labelled LIVE. Evidence: `docs/evidence/phase-live-tavily-gated.json`.
 - The app status now considers all supported model providers when deciding whether the workspace is in MOCK mode. TypeScript passed, lint passed with four existing warnings, and all 37 tests passed after the fix. Evidence: `docs/evidence/phase-google-fix-checks.txt` and `docs/evidence/phase-google-fix-tests.txt`.
 - Fixed the unstyled page by adding `@tailwindcss/postcss` 4.3.3 and a root PostCSS config. Cleared this project's generated `.next` cache after confirming its exact path, then verified the development stylesheet and production build both include Tailwind flex/grid utilities. The production page, stylesheet and `/api/bootstrap` all returned HTTP 200.
-- The production build completed with four existing Turbopack warnings about dynamic filesystem access in scoped memory. `tsc --noEmit` passed, lint passed with four pre-existing unused-variable warnings, and the full suite passed with 37 tests. Evidence: `docs/evidence/phase-google-fix-checks.txt` and `docs/evidence/phase-google-fix-tests.txt`.
+- The production build now uses Webpack because Turbopack repeatedly collided with existing Windows junctions in `.next`. `next build --webpack` passed after clearing the project cache. `tsc --noEmit` passed, lint passed with four pre-existing unused-variable warnings, and the full suite passed with 37 tests. Evidence: `docs/evidence/phase-google-fix-checks.txt` and `docs/evidence/phase-google-fix-tests.txt`.
 - Next.js 16.4.0 stopped the first `dev` start with its security advisory. The installed version is now 16.4.6. Turbopack also failed to create a Windows junction, so the `dev` script uses Next's Webpack bundler. The app bootstrapped and the live Gemini request succeeded after restarting the stale server process.
 - The project `pnpm-workspace.yaml` selects pnpm's hoisted linker because the default isolated linker could not create dependency symlinks on this Windows setup. `docs/TROUBLESHOOTING.md` records the observed error and fix.
 
@@ -57,11 +59,11 @@ The workspace has no `NEBIUS_API_KEY`; Google is configured and verified with li
 
 ## Known issues
 
-- The current workspace verifies Google Gemini 2.5 Flash chat and planner calls as LIVE. Other model and integration paths need their own end-to-end verification.
+- Google Gemini direct chat, planner drafts and agent-factory drafting are verified LIVE. Tavily search is verified through the app's policy gate. Browserbase and Composio still need valid setup and gated app actions.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
-- The planner's Google live path is verified with three business prompts; synthesis remains deterministic and does not make a second model call. Agent factory live generation still needs separate end-to-end verification; its no-key fallback is a template-based draft.
+- The planner's Google live path is verified with three business prompts; synthesis remains deterministic and does not make a second model call. The agent factory's live draft path works; it still does not connect generated skill and memory settings to the Phase 4 managers. Its no-key fallback is a template-based draft.
 - Room protocol and provider routing are present, but room pause/restart recovery and exact token budgets are incomplete.
-- Agent factory live generation still needs separate end-to-end verification. Its skill and memory settings also need integration with the Phase 4 managers.
+- Agent factory skill and memory settings still need integration with the Phase 4 managers.
 
 ## Decisions made
 
@@ -80,7 +82,7 @@ The workspace has no `NEBIUS_API_KEY`; Google is configured and verified with li
 | Parallel execution | Met for plan tasks | `tests/task-engine.test.mjs` |
 | Individual and shared project memory | Met (agent, room and project Markdown plus provenance log) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
 | 8 skills | Met (eight built-in SKILL.md files and loader) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
-| 3 live integrations | Not met; Google model is live, but Tavily, Browserbase and Composio actions remain unverified end to end | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
+| 3 live integrations | Not met; Tavily is verified through the gate, Browserbase lacks a project ID, and Composio key returns HTTP 401 | `docs/evidence/phase-5-integration-check.json`, `docs/evidence/phase-live-tavily-gated.json`, `docs/NEEDS_FROM_AUTHOR.md` |
 | 3 permission levels | Met (Ask First, Controlled Access, Full Access) | `docs/evidence/phase-3-policy-gate.txt` |
 | Scheduled workflows | Met for persistent cron, manual run, pause/resume, failure history and restart reconciliation | `docs/evidence/phase-6-scheduler-smoke.json`, `tests/scheduled-run.test.mjs`, `tests/migration.test.mjs` |
 | Markdown and HTML deliverable export | Met | `tests/export.test.mjs` |
@@ -93,7 +95,7 @@ The workspace has no `NEBIUS_API_KEY`; Google is configured and verified with li
 | Room creation from UI and natural language | Met; created rooms are usable without restart | `docs/evidence/phase-5-room-smoke.json` |
 | Memory reads, writes and persistence | Met for scoped Markdown memory and provenance | `docs/evidence/phase-4-memory-skills-analysis.txt`, `tests/memory.test.mjs` |
 | Mock mode with no API keys | Met; full mock flow test and clean-clone API run | `tests/mock-flow.test.mjs`, `docs/evidence/phase-7-clean-clone.txt` |
-| Google model execution | Met for direct chat and three planner drafts; external integrations remain unverified | `docs/evidence/phase-live-google-planner.json`, `docs/NEEDS_FROM_AUTHOR.md`, `docs/KNOWN_LIMITATIONS.md` |
+| Google model execution | Met for direct chat, three planner drafts and agent-factory draft | `docs/evidence/phase-live-google-chat.json`, `docs/evidence/phase-live-google-planner.json`, `docs/evidence/phase-live-agent-factory.json` |
 | Live integrations | Not met: Tavily endpoint is reachable, but its gated app action is unverified; Browserbase project ID is missing; Composio credential returns HTTP 401 | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
 | Seven real business demonstrations | Not met; no mock result is counted as a demonstration | `docs/KNOWN_LIMITATIONS.md`, `docs/NEEDS_FROM_AUTHOR.md` |
 | Three live planner runs on unseen business instructions | Met with Google Gemini 2.5 Flash; three distinct business domains returned LIVE plans | `docs/evidence/phase-live-google-planner.json` |

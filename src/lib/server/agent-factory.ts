@@ -1,7 +1,7 @@
 import { Agent } from "@mastra/core/agent";
 import { z } from "zod";
 import type { BotTools } from "@/lib/shared/types";
-import { modelChain, selectModelId } from "./model-routing";
+import { defaultModelId, isModelConfigured, modelChain, resolveModelId, selectModelId } from "./model-routing";
 import { listBots } from "./db";
 import { InputError } from "./errors";
 import { findModel } from "./models";
@@ -22,6 +22,11 @@ export const AgentSpecSchema = z.object({
 });
 
 export type AgentSpec = z.infer<typeof AgentSpecSchema>;
+
+export function chooseConfiguredAgentModel(requestedModel: string, plannerModel: string): string {
+  if (isModelConfigured(requestedModel)) return requestedModel;
+  return resolveModelId(plannerModel) ?? defaultModelId();
+}
 
 function mockSpec(instruction: string, model: string): AgentSpec {
   const summary = instruction.trim().slice(0, 180);
@@ -58,7 +63,8 @@ export async function draftAgentSpec(instruction: string): Promise<{ spec: Agent
   const parsed = AgentSpecSchema.safeParse(response.object);
   if (!parsed.success) throw new InputError("The model returned an invalid agent specification: " + parsed.error.issues.map((issue) => issue.message).join(" "));
   const availableModel = await findModel(parsed.data.model);
-  const spec: AgentSpec = { ...parsed.data, model: availableModel?.id ?? planner.model, approval: parsed.data.approval === "full" ? "ask" : parsed.data.approval };
+  const requestedModel = availableModel?.id ?? parsed.data.model;
+  const spec: AgentSpec = { ...parsed.data, model: chooseConfiguredAgentModel(requestedModel, planner.model), approval: parsed.data.approval === "full" ? "ask" : parsed.data.approval };
   const tools: BotTools = { ...spec.tools };
   return { spec: { ...spec, tools }, mock: false };
 }

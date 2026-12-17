@@ -4,7 +4,7 @@
 
 **Next.js dev stopped after printing a security advisory.** The starting Next.js 16.4.0 dev command stopped before serving the app. This checkout now uses 16.4.6 in the same minor release line. See the reason in `docs/DECISIONS.md`.
 
-**Next.js Turbopack could not create junctions on Windows.** The dev log showed OS error 5 while creating links under `.next/dev/node_modules`. The `dev` package script now passes `--webpack`; run it from PowerShell with `pnpm.cmd dev`.
+**Next.js Turbopack could not create junctions on Windows.** The dev and build commands now pass `--webpack`; run `pnpm.cmd dev` or `pnpm.cmd build` from PowerShell. This avoids Turbopack's junction collision in this Windows workspace.
 
 **The page showed unstyled text or stayed on `Loading…`.** The previous compiled CSS contained custom theme variables but none of the Tailwind utility rules used by the components. Tailwind's Turbopack loader was configured, but Webpack also needs the `@tailwindcss/postcss` plugin. The app now has that plugin in `postcss.config.mjs`. After installing dependencies, stop old Next.js processes for this project, remove only its generated `.next` cache, and restart `pnpm.cmd dev` or rebuild with `pnpm.cmd build`. I verified both the clean dev CSS and production build contain the flex/grid utilities.
 

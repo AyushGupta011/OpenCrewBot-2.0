@@ -1,6 +1,6 @@
 # Needs from the author
 
-No credential values were read or printed. Google Gemini 2.5 Flash returned a LIVE direct-chat reply and three LIVE planner drafts are saved in `docs/evidence/phase-live-google-planner.json`. A direct Tavily search request also succeeded, but the app's policy-gated search tool has not yet been exercised. The Browserbase check could not run because `BROWSERBASE_PROJECT_ID` is missing. The configured Composio credential returned HTTP 401; replace it with a valid key in the local `.env`. Do not send keys in chat. The seven final business demonstrations and unrelated-business evaluation remain outstanding.
+No credential values were read or printed. Google Gemini 2.5 Flash returned a LIVE direct-chat reply, three LIVE planner drafts, and a LIVE agent-factory draft. Scout also completed a LIVE Tavily search through the app's policy gate. The Browserbase check could not run because `BROWSERBASE_PROJECT_ID` is missing. The configured Composio credential returned HTTP 401; replace it with a valid key in the local `.env`. Do not send keys in chat. The seven final business demonstrations and unrelated-business evaluation remain outstanding.
 
 For a local OpenAI-compatible endpoint, also provide `OPENCREWBOT_OPENAI_COMPAT_MODEL`; its API key is optional when the local server does not require one. Browserbase checks need `BROWSERBASE_PROJECT_ID`. For the repository demonstration, provide a GitHub repository identifier and a GitHub MCP server connection. Never paste credentials into documentation or the chat.
 
