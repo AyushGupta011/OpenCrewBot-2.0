@@ -53,7 +53,7 @@ The workspace has no `NEBIUS_API_KEY`; Google is configured and verified with li
 ## Remaining gaps
 
 - The seven final business demonstrations and unrelated-business live evaluation remain unverified. The three live planner drafts are planner checks, not completed business demonstrations. No mock output is presented as a final demonstration. See `docs/NEEDS_FROM_AUTHOR.md`.
-- Google Gemini chat and planner execution are verified LIVE. Tavily, Browserbase, Composio and other external service paths still need an end-to-end action before they can be reported as LIVE; configured key presence alone is not evidence.
+- Google Gemini chat and planner execution are verified LIVE. A direct Tavily API check returned one result, but a policy-gated in-app Tavily action is still needed for the integration acceptance. Browserbase could not be checked because `BROWSERBASE_PROJECT_ID` is missing. The configured Composio key returned HTTP 401, so it must be replaced before an app action can be verified. Latest evidence: `docs/evidence/phase-5-integration-check.json`.
 
 ## Known issues
 
@@ -94,6 +94,7 @@ The workspace has no `NEBIUS_API_KEY`; Google is configured and verified with li
 | Memory reads, writes and persistence | Met for scoped Markdown memory and provenance | `docs/evidence/phase-4-memory-skills-analysis.txt`, `tests/memory.test.mjs` |
 | Mock mode with no API keys | Met; full mock flow test and clean-clone API run | `tests/mock-flow.test.mjs`, `docs/evidence/phase-7-clean-clone.txt` |
 | Google model execution | Met for direct chat and three planner drafts; external integrations remain unverified | `docs/evidence/phase-live-google-planner.json`, `docs/NEEDS_FROM_AUTHOR.md`, `docs/KNOWN_LIMITATIONS.md` |
+| Live integrations | Not met: Tavily endpoint is reachable, but its gated app action is unverified; Browserbase project ID is missing; Composio credential returns HTTP 401 | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
 | Seven real business demonstrations | Not met; no mock result is counted as a demonstration | `docs/KNOWN_LIMITATIONS.md`, `docs/NEEDS_FROM_AUTHOR.md` |
-| Three live planner runs on unseen business instructions | Not met; Nebius key absent | `docs/NEEDS_FROM_AUTHOR.md` |
+| Three live planner runs on unseen business instructions | Met with Google Gemini 2.5 Flash; three distinct business domains returned LIVE plans | `docs/evidence/phase-live-google-planner.json` |
 | Clean-clone install, migration, checks and no-key acceptance flow | Met with `nodeLinker: hoisted` in `pnpm-workspace.yaml`; live demos remain unverified | `docs/evidence/phase-7-clean-clone.txt` |
