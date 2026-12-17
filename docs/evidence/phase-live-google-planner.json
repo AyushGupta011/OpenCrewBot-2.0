@@ -1,0 +1,263 @@
+{
+  "checkedAt": "2026-12-09T21:11:15.0207858Z",
+  "provider": "Google Gemini 2.5 Flash",
+  "results": [
+    {
+      "instruction": "For a regional veterinary clinic, design a 30-day workflow to reduce missed appointments while protecting patient data. Include measurable outcomes, owners, dependencies, and approval checkpoints.",
+      "mode": "LIVE",
+      "plan": {
+        "tasks": [
+          {
+            "id": "task_1",
+            "description": "Analyze historical appointment data to identify missed appointment patterns and baseline rates.",
+            "requiredCapabilities": [
+              "data analysis",
+              "statistics"
+            ],
+            "assignedAgent": "6c573dcd",
+            "dependencies": [],
+            "approvalRequired": false,
+            "expectedOutput": "Baseline analysis report of missed appointments"
+          },
+          {
+            "id": "task_2",
+            "description": "Design a 30-day workflow process to reduce missed appointments while ensuring patient data security.",
+            "requiredCapabilities": [
+              "process design",
+              "risk identification"
+            ],
+            "assignedAgent": "b4f0e71a",
+            "dependencies": [
+              "task_1"
+            ],
+            "approvalRequired": true,
+            "expectedOutput": "30-day workflow process design document with risk mitigations"
+          },
+          {
+            "id": "task_3",
+            "description": "Establish measurable outcomes and Key Performance Indicators for the 30-day workflow.",
+            "requiredCapabilities": [
+              "planning"
+            ],
+            "assignedAgent": "6d3a9752",
+            "dependencies": [
+              "task_2"
+            ],
+            "approvalRequired": false,
+            "expectedOutput": "List of measurable outcomes and KPIs"
+          },
+          {
+            "id": "task_4",
+            "description": "Draft communication materials and notification templates for the workflow.",
+            "requiredCapabilities": [
+              "writing"
+            ],
+            "assignedAgent": "c8732472",
+            "dependencies": [
+              "task_2"
+            ],
+            "approvalRequired": true,
+            "expectedOutput": "Drafted notification templates and communication guidelines"
+          },
+          {
+            "id": "task_5",
+            "description": "Perform quality assurance and verify compliance with data protection policies for the workflow.",
+            "requiredCapabilities": [
+              "quality assurance",
+              "verification"
+            ],
+            "assignedAgent": "e66345e2",
+            "dependencies": [
+              "task_2",
+              "task_4"
+            ],
+            "approvalRequired": true,
+            "expectedOutput": "Verification report confirming patient data protection compliance"
+          }
+        ]
+      },
+      "business": "regional veterinary clinic",
+      "plannerAgent": "6d3a9752"
+    },
+    {
+      "instruction": "For an online home-goods retailer, investigate high return rates for one product category and propose a 14-day evidence-based response. Include research, data analysis, owners, dependencies, and approval checkpoints.",
+      "mode": "LIVE",
+      "plan": {
+        "tasks": [
+          {
+            "id": "task_1",
+            "description": "Gather customer reviews, return reasons, and product feedback data for the targeted high-return home-goods category.",
+            "requiredCapabilities": [
+              "research",
+              "web research"
+            ],
+            "assignedAgent": "6260b0ef",
+            "dependencies": [],
+            "approvalRequired": false,
+            "expectedOutput": "Raw research dataset of customer return feedback and reviews."
+          },
+          {
+            "id": "task_2",
+            "description": "Perform statistical data analysis on return rates, identifying primary root causes, cost impacts, and specific problematic SKU trends.",
+            "requiredCapabilities": [
+              "data analysis",
+              "statistics",
+              "spreadsheet analysis"
+            ],
+            "assignedAgent": "6c573dcd",
+            "dependencies": [
+              "task_1"
+            ],
+            "approvalRequired": false,
+            "expectedOutput": "Data analysis report detailing return drivers and financial impact."
+          },
+          {
+            "id": "task_3",
+            "description": "Review the data analysis and research evidence to verify claims and ensure factual accuracy of return root causes.",
+            "requiredCapabilities": [
+              "evidence review",
+              "claim checking"
+            ],
+            "assignedAgent": "81486dda",
+            "dependencies": [
+              "task_2"
+            ],
+            "approvalRequired": false,
+            "expectedOutput": "Verified evidence report validating root causes of high returns."
+          },
+          {
+            "id": "task_4",
+            "description": "Design an operational 14-day response plan including process changes, risk mitigation, and clear ownership to reduce return rates.",
+            "requiredCapabilities": [
+              "operations",
+              "process design",
+              "risk identification"
+            ],
+            "assignedAgent": "b4f0e71a",
+            "dependencies": [
+              "task_3"
+            ],
+            "approvalRequired": true,
+            "expectedOutput": "Draft 14-day operational response plan with owners and risk mitigations."
+          },
+          {
+            "id": "task_5",
+            "description": "Draft the final comprehensive proposal document detailing the investigation, findings, and the 14-day evidence-based response plan.",
+            "requiredCapabilities": [
+              "writing",
+              "memory"
+            ],
+            "assignedAgent": "c8732472",
+            "dependencies": [
+              "task_4"
+            ],
+            "approvalRequired": true,
+            "expectedOutput": "Final proposal document ready for stakeholder presentation."
+          }
+        ]
+      },
+      "business": "online home-goods retailer",
+      "plannerAgent": "6d3a9752"
+    },
+    {
+      "instruction": "For a commercial construction firm, build a 6-week workflow to reduce schedule slips caused by late materials. Include vendor evidence gathering, risk analysis, owners, dependencies, and approval checkpoints.",
+      "mode": "LIVE",
+      "plan": {
+        "tasks": [
+          {
+            "id": "task_1",
+            "description": "Gather historical vendor delivery data and evidence on material delays over the past year.",
+            "requiredCapabilities": [
+              "research",
+              "web research",
+              "memory"
+            ],
+            "assignedAgent": "6260b0ef",
+            "dependencies": [],
+            "approvalRequired": false,
+            "expectedOutput": "A comprehensive dataset and summary of historical vendor delivery delays and root causes."
+          },
+          {
+            "id": "task_2",
+            "description": "Review gathered vendor evidence and verify accuracy of delay claims against project logs.",
+            "requiredCapabilities": [
+              "evidence review",
+              "source verification",
+              "memory"
+            ],
+            "assignedAgent": "81486dda",
+            "dependencies": [
+              "task_1"
+            ],
+            "approvalRequired": false,
+            "expectedOutput": "A verified evidence report confirming material slip patterns and supplier reliability."
+          },
+          {
+            "id": "task_3",
+            "description": "Perform quantitative data and statistical analysis on the verified vendor delivery metrics to identify high-risk materials.",
+            "requiredCapabilities": [
+              "data analysis",
+              "statistics",
+              "spreadsheet analysis",
+              "memory"
+            ],
+            "assignedAgent": "6c573dcd",
+            "dependencies": [
+              "task_2"
+            ],
+            "approvalRequired": false,
+            "expectedOutput": "Statistical risk profile identifying which critical materials cause the most schedule slips."
+          },
+          {
+            "id": "task_4",
+            "description": "Design the 6-week operational workflow process and risk identification framework to mitigate late material slips.",
+            "requiredCapabilities": [
+              "operations",
+              "process design",
+              "risk identification",
+              "memory"
+            ],
+            "assignedAgent": "b4f0e71a",
+            "dependencies": [
+              "task_3"
+            ],
+            "approvalRequired": true,
+            "expectedOutput": "A drafted 6-week mitigation workflow with clear owners, checkpoints, and risk controls."
+          },
+          {
+            "id": "task_5",
+            "description": "Draft the final operational guide and communication documentation for the 6-week workflow.",
+            "requiredCapabilities": [
+              "writing",
+              "memory"
+            ],
+            "assignedAgent": "c8732472",
+            "dependencies": [
+              "task_4"
+            ],
+            "approvalRequired": false,
+            "expectedOutput": "Polished implementation manual and stakeholder communication package for the workflow."
+          },
+          {
+            "id": "task_6",
+            "description": "Perform quality assurance and fact-checking on the complete 6-week workflow plan to ensure compliance and completeness.",
+            "requiredCapabilities": [
+              "quality assurance",
+              "verification",
+              "fact checking",
+              "memory"
+            ],
+            "assignedAgent": "e66345e2",
+            "dependencies": [
+              "task_5"
+            ],
+            "approvalRequired": true,
+            "expectedOutput": "Final QA verification report and sign-off on the 6-week material slip reduction workflow."
+          }
+        ]
+      },
+      "business": "commercial construction firm",
+      "plannerAgent": "6d3a9752"
+    }
+  ]
+}

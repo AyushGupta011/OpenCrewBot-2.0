@@ -4,12 +4,12 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "dev": "next dev -H 127.0.0.1",
+    "dev": "next dev --webpack -H 127.0.0.1",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "verify:integrations": "node --env-file-if-exists=.env scripts/verify-integrations.mjs",
-    "test": "node --experimental-strip-types --experimental-loader ./tests/ts-loader.mjs --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs tests/planner.test.mjs tests/mock-flow.test.mjs tests/policy-gate.test.mjs tests/credentials.test.mjs tests/memory.test.mjs tests/data-analysis.test.mjs tests/skills.test.mjs tests/model-routing.test.mjs tests/room-proposals.test.mjs tests/cron.test.mjs tests/scheduled-run.test.mjs tests/export.test.mjs tests/pptx-export.test.mjs"
+    "test": "node --experimental-strip-types --experimental-loader ./tests/ts-loader.mjs --test tests/task-engine.test.mjs tests/chat-loading.test.mjs tests/migration.test.mjs tests/planner.test.mjs tests/mock-flow.test.mjs tests/policy-gate.test.mjs tests/google-tool-schema.test.mjs tests/credentials.test.mjs tests/memory.test.mjs tests/data-analysis.test.mjs tests/skills.test.mjs tests/model-routing.test.mjs tests/room-proposals.test.mjs tests/cron.test.mjs tests/scheduled-run.test.mjs tests/export.test.mjs tests/pptx-export.test.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "2.0.62",
@@ -27,7 +27,7 @@
     "clsx": "^2.1.1",
     "exceljs": "4.4.0",
     "lucide-react": "^1.55.0",
-    "next": "16.4.0",
+    "next": "16.4.6",
     "pptxgenjs": "4.0.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -37,12 +37,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

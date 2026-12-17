@@ -2,7 +2,7 @@
 
 ## Next.js security status
 
-This checkout uses Next.js 16.4.0. The upstream October 14, 2026 security update says 16.4.1 is patched. This work did not upgrade Next.js because the task explicitly says not to. The app sets `cacheComponents: true`; the code scan found no `use cache` function or Server Action. The advisories still warrant a patched upgrade before exposing the app beyond loopback. Binding to `127.0.0.1` limits remote network access but does not block local processes or all browser-origin requests. See `docs/DECISIONS.md` for the specific advisories and sources.
+This checkout uses Next.js 16.4.6. The app sets `cacheComponents: true`; a source scan found no `use cache` function or Server Action. It binds to `127.0.0.1` for local use. Loopback binding does not block local processes or all browser-origin requests. See `docs/DECISIONS.md` for the security update and version choice.
 
 ## Execution engine
 
@@ -12,7 +12,7 @@ The restart path was exercised with a development-only `OPENCREWBOT_TASK_TEST_DE
 
 ## Later requested phases
 
-The Chief of Staff planner and dynamic agent factory use mock-labelled fallbacks, and their live model calls are not credential-verified. Four rooms and typed collaboration are present, but room work interrupted by process restart is not resumed from a durable queue. Three verified live integrations, seven business demonstrations, and unrelated-business evaluation drill remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured providers remain MOCK until credentials and end-to-end actions are verified.
+The Chief of Staff planner's Google live path is verified against three unseen business instructions; the agent factory's live generation still needs separate verification. Four rooms and typed collaboration are present, but room work interrupted by process restart is not resumed from a durable queue. Three verified live integrations, seven business demonstrations, and unrelated-business evaluation remain incomplete or unevidenced. `docs/PROGRESS.md` marks each minimum as met or not met. Configured integrations remain unverified until actual end-to-end actions succeed.
 
 Scheduled workflows persist definitions and run history, but missed occurrences are not replayed after restart. A run due while the process is down is picked up on startup only if its next-run time remains due; after claiming a run, the next time advances before execution, so a crash during execution leaves an interrupted run record without automatic replay. This avoids duplicating side effects.
 

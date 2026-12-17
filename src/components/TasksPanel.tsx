@@ -154,7 +154,7 @@ export function TasksPanel({ onClose }: { onClose: () => void }) {
         Plans run in this server process. Ready tasks run in parallel up to the configured concurrency cap. Each task below uses the selected agent.
       </p>
 
-      {state.status?.mock && <p className="mt-2 rounded-xl bg-warn/10 px-3 py-2 text-[12px] text-warn">Mock mode: task agents return scripted model output because NEBIUS_API_KEY is not set.</p>}
+      {state.status?.mock && <p className="mt-2 rounded-xl bg-warn/10 px-3 py-2 text-[12px] text-warn">MOCK mode: task agents return local fallback output because no live model provider is configured.</p>}
 
       <form onSubmit={create} className="mt-5 space-y-3 rounded-2xl bg-raised p-4">
         <h3 className="text-[14px] font-medium">Create a plan</h3>

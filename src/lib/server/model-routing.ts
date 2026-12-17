@@ -43,12 +43,33 @@ export function modelConfig(modelId: string) {
   return `${providerName}/${model}`;
 }
 
+export function defaultModelId(): string {
+  if (configured("nebius")) return "MiniMaxAI/MiniMax-M3";
+  if (configured("google")) return "google:gemini-2.5-flash";
+  if (configured("openai")) return "openai:gpt-6.2-sol";
+  if (configured("anthropic")) return "anthropic:claude-sonnet-5-5";
+  const compatible = process.env.OPENCREWBOT_OPENAI_COMPAT_MODEL?.trim();
+  if (configured("openai-compatible") && compatible) return "openai-compatible:" + compatible;
+  return "MiniMaxAI/MiniMax-M3";
+}
+
+function fallbackIds(): string[] {
+  return (process.env.OPENCREWBOT_FALLBACK_MODELS ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+}
+
+export function resolveModelId(primary: string): string | undefined {
+  const configuredModel = [primary, ...fallbackIds()].find(isModelConfigured);
+  if (configuredModel) return configuredModel;
+  const fallback = defaultModelId();
+  return isModelConfigured(fallback) ? fallback : undefined;
+}
+
 export function modelChain(primary: string) {
-  const ids = [primary, ...(process.env.OPENCREWBOT_FALLBACK_MODELS ?? "").split(",").map((item) => item.trim()).filter(Boolean)];
+  const ids = [primary, ...fallbackIds(), defaultModelId()];
   const unique = [...new Set(ids)].filter(isModelConfigured);
   return unique.map((model) => ({ model: modelConfig(model), maxRetries: 0 }));
 }
 
 export function modelMode(modelId: string): "LIVE" | "MOCK" {
-  return isModelConfigured(modelId) ? "LIVE" : "MOCK";
+  return resolveModelId(modelId) ? "LIVE" : "MOCK";
 }

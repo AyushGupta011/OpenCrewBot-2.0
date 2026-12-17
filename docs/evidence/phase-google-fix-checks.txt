@@ -1,0 +1,11 @@
+Gemini tool-schema and live-provider fix validation
+
+TypeScript: `tsc --noEmit` — passed (exit 0).
+Lint: `eslint` — passed (exit 0), with four existing unused-variable warnings in `.github/modernize/.runtime/agent-hooks/guardModernizeDelegation.mjs`.
+Tests: 37 passed, 0 failed, 0 skipped. Full Node test output: `phase-google-fix-tests.txt`.
+Live app: Google Gemini 2.5 Flash direct chat returned `LIVE GEMINI CHAT CHECK`, status `done`, mode `LIVE`; no API/tool errors. Record: `phase-live-google-chat.json`.
+Planner: three live drafts for separate businesses. Record: `phase-live-google-planner.json`.
+Styling: after clearing only the project `.next` cache, the dev CSS returned HTTP 200 with flex/grid utilities. `next build` completed; the emitted production CSS also contained flex/grid utilities. The production page, CSS asset and `/api/bootstrap` each returned HTTP 200.
+Build notes: Next.js emitted four existing Turbopack warnings about dynamic filesystem access in `src/lib/server/scoped-memory.ts`.
+
+No credential values were read or printed.

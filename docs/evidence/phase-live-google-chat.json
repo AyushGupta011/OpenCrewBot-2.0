@@ -1,0 +1,10 @@
+{
+  "conversation": "direct chat with the configured Verifier agent",
+  "model": "google:gemini-2.5-flash",
+  "mode": "LIVE",
+  "status": "done",
+  "prompt": "Reply with exactly LIVE GEMINI CHAT CHECK and no tools.",
+  "reply": "LIVE GEMINI CHAT CHECK",
+  "error": null,
+  "toolErrors": []
+}

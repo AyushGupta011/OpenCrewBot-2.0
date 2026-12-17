@@ -2,7 +2,7 @@
 
 ## Implemented
 
-- The app runs as a local Next.js 16.4.0 application. Dependencies are present in `node_modules`; the project uses pnpm and Node.js 22.14.0 in this workspace.
+- The app runs as a local Next.js 16.4.6 application. Dependencies are present in `node_modules`; the project uses pnpm and Node.js 22.14.0 in this workspace.
 - Agents can be created, edited and removed. Each has a role, description, capability list, instructions, expected-output format, selected model, tool switches, an approval setting and a Markdown memory file. Existing records are persisted in SQLite as the agent registry. Startup seed data adds five general-purpose roles to the original Scout, Quill and Atlas. The verified workspace currently has nine agents after saving Evidence Reviewer through the agent form.
 - The app provides direct chats and rooms. Messages are stored in SQLite and chat updates are streamed to the browser over one server-sent events endpoint. Startup seeds four rooms when fewer exist, and room proposals match agent capabilities from plain-language descriptions or a drafted plan.
 - Each bot has a Mastra `Agent` and `AgentController`. The runtime creates a session for each bot and conversation, stores Mastra thread history separately, and forwards controller events into persisted chat message parts.

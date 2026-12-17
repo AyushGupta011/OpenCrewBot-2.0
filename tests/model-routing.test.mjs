@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyTask, isModelConfigured, modelChain, providerOf, selectModelId } from "../src/lib/server/model-routing.ts";
+import { classifyTask, defaultModelId, isModelConfigured, modelChain, modelMode, providerOf, resolveModelId, selectModelId } from "../src/lib/server/model-routing.ts";
 
 test("model routing classifies task content and honors configured task-specific routes", () => {
   assert.equal(classifyTask("Research competitors and cite evidence"), "research");
@@ -26,4 +26,26 @@ test("provider keys gate live models and configured fallbacks", () => {
   else process.env.OPENAI_API_KEY = oldOpenAI;
   if (oldFallbacks === undefined) delete process.env.OPENCREWBOT_FALLBACK_MODELS;
   else process.env.OPENCREWBOT_FALLBACK_MODELS = oldFallbacks;
+});
+
+test("Google is selected as the live default when Nebius is not configured", () => {
+  const oldNebius = process.env.NEBIUS_API_KEY;
+  const oldGoogle = process.env.GOOGLE_API_KEY;
+  const oldFallbacks = process.env.OPENCREWBOT_FALLBACK_MODELS;
+  delete process.env.NEBIUS_API_KEY;
+  process.env.GOOGLE_API_KEY = "test-only";
+  delete process.env.OPENCREWBOT_FALLBACK_MODELS;
+  try {
+    assert.equal(defaultModelId(), "google:gemini-2.5-flash");
+    assert.equal(resolveModelId("MiniMaxAI/MiniMax-M3"), "google:gemini-2.5-flash");
+    assert.equal(modelMode("MiniMaxAI/MiniMax-M3"), "LIVE");
+    assert.equal(modelChain("MiniMaxAI/MiniMax-M3")[0].model, "google/gemini-2.5-flash");
+  } finally {
+    if (oldNebius === undefined) delete process.env.NEBIUS_API_KEY;
+    else process.env.NEBIUS_API_KEY = oldNebius;
+    if (oldGoogle === undefined) delete process.env.GOOGLE_API_KEY;
+    else process.env.GOOGLE_API_KEY = oldGoogle;
+    if (oldFallbacks === undefined) delete process.env.OPENCREWBOT_FALLBACK_MODELS;
+    else process.env.OPENCREWBOT_FALLBACK_MODELS = oldFallbacks;
+  }
 });

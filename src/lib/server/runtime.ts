@@ -20,7 +20,7 @@ import { buildConnectorTools, connectionsVersion } from "./connectors";
 import { systemPrompt } from "./prompt";
 import { buildTools, toolCategory, toolLabel, toolPreview, toolSources } from "./tools";
 import { gateTools, actionPreview } from "./policy-gate";
-import { classifyTask, modelChain, modelMode, selectModelId } from "./model-routing";
+import { classifyTask, modelChain, modelMode, resolveModelId, selectModelId } from "./model-routing";
 
 // ── shared state that must survive Next.js hot reloads ─────────────────
 
@@ -411,7 +411,7 @@ async function executeTurn({ bot, conversationId, content, route }: TurnRequest)
   const taskKind = classifyTask(content);
   const routedModel = selectModelId(latest.model, taskKind);
   const mode = modelChain(routedModel).length ? "LIVE" : "MOCK";
-  const folder = new TurnFolder(conversationId, latest, route, routedModel, mode);
+  const folder = new TurnFolder(conversationId, latest, route, resolveModelId(routedModel) ?? routedModel, mode);
   setRunning(conversationId, latest.id, true);
   state.folders.set(k, folder);
   await saveMessage(folder.message);

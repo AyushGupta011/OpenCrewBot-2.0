@@ -2,7 +2,8 @@
 // because open models pick tools by name more reliably that way.
 import type { ToolsInput } from "@mastra/core/agent";
 import { createTool, createCodeMode } from "@mastra/core/tools";
-import { createTavilyCrawlTool, createTavilyExtractTool, createTavilySearchTool } from "@mastra/tavily";
+import { createTavilyCrawlTool, createTavilyExtractTool } from "@mastra/tavily";
+import { tavily } from "@tavily/core";
 import { QuickJsCodeModeTransport } from "@mastra/quickjs";
 import { z } from "zod";
 import type { Bot, Source } from "@/lib/shared/types";
@@ -70,8 +71,25 @@ function memoryTools(botId: string): ToolsInput {
 
 function webTools(): ToolsInput {
   const apiKey = process.env.TAVILY_API_KEY;
+  const client = tavily({ apiKey, clientName: "opencrewbot" });
   return {
-    web_search: createTavilySearchTool({ apiKey }),
+    web_search: createTool({
+      id: "web_search",
+      description: "Search the web using Tavily. Returns relevant results with content snippets and optional answer summaries.",
+      inputSchema: z.object({
+        query: z.string().describe("The search query"),
+        searchDepth: z.enum(["basic", "advanced", "fast", "ultra-fast"]).optional(),
+        maxResults: z.number().min(1).max(20).optional(),
+        includeAnswer: z.boolean().optional(),
+        includeImages: z.boolean().optional(),
+        includeImageDescriptions: z.boolean().optional(),
+        includeRawContent: z.enum(["markdown", "text"]).optional(),
+        includeDomains: z.array(z.string()).optional(),
+        excludeDomains: z.array(z.string()).optional(),
+        timeRange: z.enum(["day", "week", "month", "year"]).optional(),
+      }),
+      execute: async ({ query, ...options }) => client.search(query, options),
+    }),
     read_page: createTavilyExtractTool({ apiKey }),
     crawl_site: createTavilyCrawlTool({ apiKey }),
   };

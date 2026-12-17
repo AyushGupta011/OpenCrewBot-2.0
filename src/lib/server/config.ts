@@ -30,8 +30,8 @@ export const keys = {
   composio: () => Boolean(process.env.COMPOSIO_API_KEY),
 };
 
-/** Without a Nebius key, bots run on a scripted local model so the UI still works. */
-export const isMock = () => !keys.nebius();
+/** The app is in mock mode only when no supported live model provider is configured. */
+export const isMock = () => !keys.nebius() && !keys.openai() && !keys.anthropic() && !keys.google() && !keys.openaiCompatible();
 
 export function appStatus(): AppStatus {
   return {

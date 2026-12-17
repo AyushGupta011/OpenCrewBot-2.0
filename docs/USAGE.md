@@ -4,7 +4,7 @@ OpenCrewBot is a local app for one owner. Keep it bound to the local machine and
 
 ## Start and configure
 
-Install Node.js 22 and pnpm, copy `.env.example` to `.env`, then run `pnpm install` and `pnpm dev`. Open `http://localhost:3000`. The project was checked with Node.js 22.14.0, pnpm 11.21.0 and Next.js 16.4.0 on Windows 11; see README's Tested environment section.
+Install Node.js 22 and pnpm, copy `.env.example` to `.env`, then run `pnpm install` and `pnpm dev`. Open `http://localhost:3000`. The project was checked with Node.js 22.14.0, pnpm 11.21.0 and Next.js 16.4.6 on Windows 11; see README's Tested environment section.
 
 With no model keys, the deterministic planner and mock agent provide a local test flow. To use a hosted model, set its key in `.env` and select that model in an agent's Details. A configured key alone does not make a tool integration LIVE. The Connections panel reports LIVE only after a successful policy-gated tool call.
 

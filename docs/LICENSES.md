@@ -1,6 +1,6 @@
 # Dependency licenses
 
-This inventory lists the dependencies declared directly in `package.json`. Versions and SPDX license identifiers were read from installed package metadata on 2026-12-09. Transitive package licenses are carried in `pnpm-lock.yaml` package metadata and must also be reviewed when dependency changes affect the resolved tree.
+This inventory lists the dependencies declared directly in `package.json`. Versions and SPDX license identifiers were read from installed package metadata on 2026-12-17. Transitive package licenses are carried in `pnpm-lock.yaml` package metadata and must also be reviewed when dependency changes affect the resolved tree.
 
 | Package | Installed version | License | Scope |
 | --- | ---: | --- | --- |
@@ -16,6 +16,7 @@ This inventory lists the dependencies declared directly in `package.json`. Versi
 | `@mastra/quickjs` | 0.1.3 | Apache-2.0 | runtime |
 | `@mastra/tavily` | 1.1.2 | Apache-2.0 | runtime |
 | `@tailwindcss/turbopack` | 4.3.3 | MIT | development |
+| `@tailwindcss/postcss` | 4.3.3 | MIT | development |
 | `@tavily/core` | 0.7.14 | MIT | runtime |
 | `@types/node` | 20.19.43 | MIT | development |
 | `@types/react` | 19.3.0 | MIT | development |
@@ -23,9 +24,9 @@ This inventory lists the dependencies declared directly in `package.json`. Versi
 | `exceljs` | 4.4.0 | MIT | runtime |
 | `clsx` | 2.1.1 | MIT | runtime |
 | `eslint` | 9.39.5 | MIT | development |
-| `eslint-config-next` | 16.4.0 | MIT | development |
+| `eslint-config-next` | 16.4.6 | MIT | development |
 | `lucide-react` | 1.55.0 | ISC | runtime |
-| `next` | 16.4.0 | MIT | runtime |
+| `next` | 16.4.6 | MIT | runtime |
 | `pptxgenjs` | 4.0.1 | MIT | runtime |
 | `react` | 19.3.0 | MIT | runtime |
 | `react-dom` | 19.3.0 | MIT | runtime |

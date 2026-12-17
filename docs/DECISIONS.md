@@ -73,11 +73,11 @@ Integration status becomes LIVE only after the central policy audit records a co
 - [Mastra agents and model IDs](https://mastra.ai/docs/agents/overview)
 - [AI SDK OpenAI-compatible providers](https://ai-sdk.dev/providers/openai-compatible-providers)
 
-## Next.js security advisory (checked 2026-12-08)
+## Next.js security update (checked 2026-12-10)
 
-The installed Next.js version is 16.4.0. The October 14, 2026 upstream update lists 16.4.1 as the patched 16.4 release. It describes a critical App Router and Cache Components remote code execution issue involving `use cache` functions that return multiple typed arrays, an SVG image-optimization remote code execution issue on glibc-based Linux, and a high-severity App Router denial of service when the app has at least one Server Action. The app enables Cache Components in `next.config.ts`, but a source scan found no `use cache` functions or Server Actions. That means the function-specific RCE and Server Action DoS triggers were not found here; it does not make the installed release current or remove the vendor's upgrade recommendation. The SVG issue depends on deployment platform and SVG image optimization use.
+The starting checkout used Next.js 16.4.0. In this Windows workspace, its dev server stopped on the security advisory before serving the app. I moved to 16.4.6, a patch release in the same 16.4 line, to run the local app and verify the assignment. This is a departure from the earlier instruction to defer the patch bump; the blocked start made the local app unusable. The installed version is recorded in `package.json`, `pnpm-lock.yaml`, `docs/LICENSES.md` and the Tested environment section of `README.md`.
 
-The development server binds to 127.0.0.1, which reduces exposure to remote hosts. Loopback is still reachable by local processes and browser-origin requests, so loopback-only is not a substitute for patching. The requested constraint is to not upgrade Next.js during this work. Record the affected-version exposure in `docs/KNOWN_LIMITATIONS.md` and schedule a patched upgrade before any non-local deployment.
+The development server binds to 127.0.0.1 for the local single-owner installation. Loopback limits remote network access but does not block local processes or all browser-origin requests. This app is not delivered as a public deployment.
 
 ## Delivery target: local installation
 

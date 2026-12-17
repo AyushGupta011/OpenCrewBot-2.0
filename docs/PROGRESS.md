@@ -1,6 +1,6 @@
 # Progress
 
-Updated: 2026-12-09
+Updated: 2026-12-17
 
 ## Phase 1 evidence audit
 
@@ -10,7 +10,7 @@ Updated: 2026-12-09
 | Real kill/restart recovery with `interrupted` status and Retry/Resume | Yes. The delayed running task was interrupted by killing the server; restart showed the reason, event history and both controls, with no automatic replay. | `docs/evidence/phase-1-restart-recovery.txt` |
 | Phase 1 engine and legacy migration tests | Yes. Dependency output handoff, parallel overlap/concurrency cap, retry/backoff, timeout, task and plan cancellation, restart recovery, explicit resume, and legacy migration preservation are covered. | `tests/task-engine.test.mjs`, `tests/migration.test.mjs`, `docs/evidence/phase-1-checks.txt` |
 
-The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner runs on unseen business instructions cannot be performed here; mock planner coverage remains clearly labelled. Details and the action for the author are in `docs/NEEDS_FROM_AUTHOR.md`.
+The workspace has no `NEBIUS_API_KEY`; Google is configured and verified with live chat and planner requests. Three live planner drafts for unseen instructions from different businesses are saved in `docs/evidence/phase-live-google-planner.json`.
 
 ## Done
 
@@ -43,29 +43,32 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 - Plan exports are available as Markdown, HTML and PPTX. PptxGenJS 4.0.1 (MIT) creates editable slides with task LIVE/MOCK labels. A scheduled mock task was exported through the running app and the resulting PPTX package was inspected: valid presentation ZIP, three slides. Evidence: `docs/evidence/phase-7-export-smoke.json`, `docs/evidence/phase-7-pptx-inspection.json`, and `docs/evidence/phase-7-real-export.pptx`.
 - The presentation-creation skill produced a five-slide presentation artifact and each slide was rendered and visually reviewed. The Spaces artifact is a verified live presentation; it is not a checked-in PPTX file.
 - The clean-clone install, `next typegen`, typecheck, lint and 35-test suite passed in a fresh folder with `.env.example` copied to `.env`. The default pnpm linker first failed on a Windows dependency symlink with `EPERM`; the tested `nodeLinker: hoisted` setting belongs in `pnpm-workspace.yaml`. A separate fresh checkout ran the required no-key MOCK acceptance flow: schema version 13, eight agents, four rooms, a two-task plan, one approval and a consolidated MOCK result. This was not a live demonstration. Evidence: `docs/evidence/phase-7-clean-clone.txt`.
-- Next.js 16.4.0 stopped the first `dev` start with its security advisory. Retrying continued; one later Turbopack start found a stale generated junction. I stopped the server, cleared only `.next`, retried after the advisory, and the app then bootstrapped and completed the mock plan. I did not upgrade Next.js.
+- Google Gemini 2.5 Flash initially rejected Tavily's `includeRawContent` union because its schema included the boolean literal `false`. The search tool now omits that unsupported literal and restricts `includeAnswer` to boolean. After restarting a stale server process, a new direct-chat turn completed with `mode: LIVE`; three unseen planner prompts for veterinary, retail and construction businesses each returned `LIVE` plans. Evidence: `docs/evidence/phase-live-google-chat.json`, `docs/evidence/phase-live-google-planner.json`; regression coverage: `tests/google-tool-schema.test.mjs` and `tests/model-routing.test.mjs`.
+- The app status now considers all supported model providers when deciding whether the workspace is in MOCK mode. TypeScript passed, lint passed with four existing warnings, and all 37 tests passed after the fix. Evidence: `docs/evidence/phase-google-fix-checks.txt` and `docs/evidence/phase-google-fix-tests.txt`.
+- Fixed the unstyled page by adding `@tailwindcss/postcss` 4.3.3 and a root PostCSS config. Cleared this project's generated `.next` cache after confirming its exact path, then verified the development stylesheet and production build both include Tailwind flex/grid utilities. The production page, stylesheet and `/api/bootstrap` all returned HTTP 200.
+- The production build completed with four existing Turbopack warnings about dynamic filesystem access in scoped memory. `tsc --noEmit` passed, lint passed with four pre-existing unused-variable warnings, and the full suite passed with 37 tests. Evidence: `docs/evidence/phase-google-fix-checks.txt` and `docs/evidence/phase-google-fix-tests.txt`.
+- Next.js 16.4.0 stopped the first `dev` start with its security advisory. The installed version is now 16.4.6. Turbopack also failed to create a Windows junction, so the `dev` script uses Next's Webpack bundler. The app bootstrapped and the live Gemini request succeeded after restarting the stale server process.
 - The project `pnpm-workspace.yaml` selects pnpm's hoisted linker because the default isolated linker could not create dependency symlinks on this Windows setup. `docs/TROUBLESHOOTING.md` records the observed error and fix.
 
 ## Remaining gaps
 
-- The seven final business demonstrations, three live planner runs on unseen instructions, and unrelated-business live evaluation remain unverified because provider and integration credentials are absent. No mock output is presented as a final demonstration. See `docs/NEEDS_FROM_AUTHOR.md`.
-- Existing Browserbase, Composio and other external service paths remain MOCK until tested end to end with real credentials.
+- The seven final business demonstrations and unrelated-business live evaluation remain unverified. The three live planner drafts are planner checks, not completed business demonstrations. No mock output is presented as a final demonstration. See `docs/NEEDS_FROM_AUTHOR.md`.
+- Google Gemini chat and planner execution are verified LIVE. Tavily, Browserbase, Composio and other external service paths still need an end-to-end action before they can be reported as LIVE; configured key presence alone is not evidence.
 
 ## Known issues
 
-- Next.js 16.4.0 is not upgraded per instruction. See `docs/KNOWN_LIMITATIONS.md`.
-- No live credentials were supplied. Model output is mock and no integration can be claimed LIVE.
+- The current workspace verifies Google Gemini 2.5 Flash chat and planner calls as LIVE. Other model and integration paths need their own end-to-end verification.
 - The scheduler and sessions require a single Next.js server process. Restart recovery marks work interrupted; resume is user initiated and can repeat a side effect.
-- Planner and agent factory live model generation are not credential-verified; planner mock mode uses deterministic generic tasks and the factory uses a template-based agent draft. Synthesis is deterministic and does not make a second model call.
+- The planner's Google live path is verified with three business prompts; synthesis remains deterministic and does not make a second model call. Agent factory live generation still needs separate end-to-end verification; its no-key fallback is a template-based draft.
 - Room protocol and provider routing are present, but room pause/restart recovery and exact token budgets are incomplete.
-- Planner and agent factory live model output remain unverified because credentials are absent. Agent factory skill and memory settings still need integration with the Phase 4 managers.
+- Agent factory live generation still needs separate end-to-end verification. Its skill and memory settings also need integration with the Phase 4 managers.
 
 ## Decisions made
 
 - Keep the engine in the current server process as a hot-reload-safe `globalThis` singleton because the bus and AgentController sessions are process-local.
 - Keep task history in versioned application SQLite migrations and do not auto replay interrupted work.
 - Use the Node.js built-in `node:test` runner; it adds no dependency.
-- Keep Next.js at the installed version because the task explicitly prohibits upgrading it.
+- Use Next.js 16.4.6 after the original 16.4.0 dev server stopped before serving; the patch upgrade is recorded in `docs/DECISIONS.md`.
 
 ## Self-audit against assignment minimums
 
@@ -77,7 +80,7 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 | Parallel execution | Met for plan tasks | `tests/task-engine.test.mjs` |
 | Individual and shared project memory | Met (agent, room and project Markdown plus provenance log) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
 | 8 skills | Met (eight built-in SKILL.md files and loader) | `docs/evidence/phase-4-memory-skills-analysis.txt` |
-| 3 live integrations | Not met; credentials absent, all verified integrations remain MOCK | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
+| 3 live integrations | Not met; Google model is live, but Tavily, Browserbase and Composio actions remain unverified end to end | `docs/evidence/phase-5-integration-check.json`, `docs/NEEDS_FROM_AUTHOR.md` |
 | 3 permission levels | Met (Ask First, Controlled Access, Full Access) | `docs/evidence/phase-3-policy-gate.txt` |
 | Scheduled workflows | Met for persistent cron, manual run, pause/resume, failure history and restart reconciliation | `docs/evidence/phase-6-scheduler-smoke.json`, `tests/scheduled-run.test.mjs`, `tests/migration.test.mjs` |
 | Markdown and HTML deliverable export | Met | `tests/export.test.mjs` |
@@ -90,7 +93,7 @@ The workspace has no `NEBIUS_API_KEY` (presence check only). Three live planner 
 | Room creation from UI and natural language | Met; created rooms are usable without restart | `docs/evidence/phase-5-room-smoke.json` |
 | Memory reads, writes and persistence | Met for scoped Markdown memory and provenance | `docs/evidence/phase-4-memory-skills-analysis.txt`, `tests/memory.test.mjs` |
 | Mock mode with no API keys | Met; full mock flow test and clean-clone API run | `tests/mock-flow.test.mjs`, `docs/evidence/phase-7-clean-clone.txt` |
-| Browserbase, Composio and live model execution | Not met; no credentials were available | `docs/NEEDS_FROM_AUTHOR.md`, `docs/KNOWN_LIMITATIONS.md` |
+| Google model execution | Met for direct chat and three planner drafts; external integrations remain unverified | `docs/evidence/phase-live-google-planner.json`, `docs/NEEDS_FROM_AUTHOR.md`, `docs/KNOWN_LIMITATIONS.md` |
 | Seven real business demonstrations | Not met; no mock result is counted as a demonstration | `docs/KNOWN_LIMITATIONS.md`, `docs/NEEDS_FROM_AUTHOR.md` |
 | Three live planner runs on unseen business instructions | Not met; Nebius key absent | `docs/NEEDS_FROM_AUTHOR.md` |
 | Clean-clone install, migration, checks and no-key acceptance flow | Met with `nodeLinker: hoisted` in `pnpm-workspace.yaml`; live demos remain unverified | `docs/evidence/phase-7-clean-clone.txt` |

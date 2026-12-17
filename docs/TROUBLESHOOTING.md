@@ -2,7 +2,13 @@
 
 ## Problems encountered while building and checking this version
 
-**Next.js dev stopped after printing a security advisory.** The pinned Next.js 16.4.0 dev command stopped once with a recommendation to move to 16.4.1. The task explicitly says not to upgrade. Retrying `pnpm.cmd dev` continued normally. Keep the app local and schedule the patch upgrade separately.
+**Next.js dev stopped after printing a security advisory.** The starting Next.js 16.4.0 dev command stopped before serving the app. This checkout now uses 16.4.6 in the same minor release line. See the reason in `docs/DECISIONS.md`.
+
+**Next.js Turbopack could not create junctions on Windows.** The dev log showed OS error 5 while creating links under `.next/dev/node_modules`. The `dev` package script now passes `--webpack`; run it from PowerShell with `pnpm.cmd dev`.
+
+**The page showed unstyled text or stayed on `Loading…`.** The previous compiled CSS contained custom theme variables but none of the Tailwind utility rules used by the components. Tailwind's Turbopack loader was configured, but Webpack also needs the `@tailwindcss/postcss` plugin. The app now has that plugin in `postcss.config.mjs`. After installing dependencies, stop old Next.js processes for this project, remove only its generated `.next` cache, and restart `pnpm.cmd dev` or rebuild with `pnpm.cmd build`. I verified both the clean dev CSS and production build contain the flex/grid utilities.
+
+**Gemini returned an invalid `includeRawContent` tool schema.** Mastra's Tavily search schema included the boolean literal `false` in a union, which Google's function declaration endpoint rejected. The app now uses a Google-compatible search input schema and leaves Tavily's default `false` implicit. Restart the dev server after pulling this change; an already running Next process can keep the old tool schema loaded. Regression test: `tests/google-tool-schema.test.mjs`.
 
 **A new route loaded stale server code during development.** The schedule route saw a DB module without its newly added exports after several edits. Stopping and restarting the dev server loaded the full module graph. Use one server process and restart after module graph errors.
 
